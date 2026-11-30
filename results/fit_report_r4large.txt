@@ -1,0 +1,54 @@
+Phase 2 -- power-law fits for 12 eligible workload profiles across 1 instance type(s): r4.large
+Reference count rule: r_i = min(X_i)
+
+== Fits ==
+ vm_type                    label  n_obs     beta  beta_stderr  beta_pvalue      r2  rmse_log  max_abs_resid_log  r_ref  admissible
+r4.large       join/spark/bigdata     10   0.6657      0.05154    1.222e-06  0.9542    0.1158             0.2192      4        True
+r4.large          join/spark/huge     10   0.4238      0.06146     0.000125   0.856    0.1381             0.2385      4        True
+r4.large         lr/spark/bigdata      9  0.06614      0.08675       0.4707 0.07668    0.1602             0.3392      6        True
+r4.large            lr/spark/huge     10 -0.07514       0.1153        0.533 0.05037    0.2592             0.5627      4       False
+r4.large  pagerank/hadoop/bigdata     10   0.7413      0.02796    4.409e-09  0.9887   0.06283             0.1326      4        True
+r4.large     pagerank/hadoop/huge     10   0.6078      0.03578    1.464e-07   0.973   0.08039             0.1345      4        True
+r4.large   pagerank/spark/bigdata     10   0.7591      0.05357    5.992e-07  0.9617    0.1204             0.2312      4        True
+r4.large      pagerank/spark/huge     10   0.4915      0.06909    0.0001007  0.8635    0.1552             0.3063      4        True
+r4.large  terasort/hadoop/bigdata      9   0.7794      0.02389    6.579e-09  0.9935   0.04412            0.08868      6        True
+r4.large     terasort/hadoop/huge     10   0.8557      0.03732     1.39e-08   0.985   0.08385             0.1383      4        True
+r4.large wordcount/hadoop/bigdata      9   0.8464      0.02469    4.655e-09  0.9941   0.05392             0.1221      4        True
+r4.large    wordcount/hadoop/huge     10   0.8217      0.04039    3.563e-08   0.981   0.09074              0.157      4        True
+
+== Admissibility: is beta_i in (0, 1)? ==
+  admissible    11 / 12
+  excluded       1  (beta outside (0,1): v_i would not be both increasing and concave)
+ vm_type         label      beta  beta_pvalue       r2
+r4.large lr/spark/huge -0.075143     0.533024 0.050375
+
+== Fit quality among admissible profiles ==
+  R^2            min 0.0767   median 0.9730   max 0.9941
+  RMSE (log)     min 0.0441   median 0.0907   max 0.1602
+  max |resid|    worst 0.3392 log units (= factor 1.40)
+  beta not distinguishable from 0 at alpha=0.05: 1 profile(s)
+    These pass the (0,1) rule but their measured throughput barely
+    responds to node count; carry them as a Phase 5 sensitivity axis.
+ vm_type            label     beta  beta_stderr  beta_pvalue       r2
+r4.large lr/spark/bigdata 0.066144     0.086755      0.47071 0.076675
+
+== Departures from monotonicity/concavity in the RAW data ==
+  (reported per profile, not smoothed away; the power-law fit imposes both)
+  raw data monotonically increasing: 5 / 12 profiles
+  raw data concave (non-increasing secant slopes): 0 / 12 profiles
+ vm_type                    label  n_incr_violations  n_incr_pairs  n_conc_violations  n_conc_triples  admissible
+r4.large       join/spark/bigdata                  1             9                  1               8        True
+r4.large          join/spark/huge                  1             9                  2               8        True
+r4.large         lr/spark/bigdata                  4             8                  3               7        True
+r4.large            lr/spark/huge                  5             9                  3               8       False
+r4.large  pagerank/hadoop/bigdata                  0             9                  3               8        True
+r4.large     pagerank/hadoop/huge                  0             9                  4               8        True
+r4.large   pagerank/spark/bigdata                  1             9                  2               8        True
+r4.large      pagerank/spark/huge                  2             9                  2               8        True
+r4.large  terasort/hadoop/bigdata                  0             8                  4               7        True
+r4.large     terasort/hadoop/huge                  1             9                  5               8        True
+r4.large wordcount/hadoop/bigdata                  0             8                  3               7        True
+r4.large    wordcount/hadoop/huge                  0             9                  4               8        True
+
+Wrote results/fit_diagnostics.csv (12 rows)
+Wrote results/fit_observed_vs_fitted.csv (117 rows)

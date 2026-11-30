@@ -1,0 +1,261 @@
+Phase 2 -- power-law fits for 106 eligible workload profiles across 9 instance type(s): c4.2xlarge, c4.large, c4.xlarge, m4.2xlarge, m4.large, m4.xlarge, r4.2xlarge, r4.large, r4.xlarge
+Reference count rule: r_i = min(X_i)
+
+== Fits ==
+   vm_type                    label  n_obs     beta  beta_stderr  beta_pvalue       r2  rmse_log  max_abs_resid_log  r_ref  admissible
+c4.2xlarge       join/spark/bigdata      5   0.4595       0.1098      0.02488   0.8537   0.07379             0.1369      4        True
+c4.2xlarge          join/spark/huge      5  0.05162       0.1225       0.7018  0.05589   0.08231             0.1383      4        True
+c4.2xlarge         lr/spark/bigdata      5   0.4671       0.1819      0.08268   0.6872    0.1223             0.1982      4        True
+c4.2xlarge            lr/spark/huge      5 -0.01093       0.1521       0.9473 0.001717    0.1022             0.1868      4       False
+c4.2xlarge  pagerank/hadoop/bigdata      5     0.57      0.05922      0.00238   0.9686   0.03979             0.0764      4        True
+c4.2xlarge     pagerank/hadoop/huge      5   0.3566      0.06967      0.01444   0.8972   0.04681            0.07489      4        True
+c4.2xlarge      pagerank/spark/huge      5   0.9034      0.09895     0.002777   0.9653   0.06649             0.1021      4        True
+c4.2xlarge  terasort/hadoop/bigdata      4    0.345       0.2764       0.3383   0.4378    0.1012             0.1324      6        True
+c4.2xlarge     terasort/hadoop/huge      5   0.8327       0.1989      0.02486   0.8538    0.1337             0.2435      4        True
+c4.2xlarge wordcount/hadoop/bigdata      5    0.772       0.0519    0.0006592   0.9866   0.03487            0.05844      4        True
+c4.2xlarge    wordcount/hadoop/huge      5   0.5983      0.03053    0.0002904   0.9922   0.02052            0.03466      4        True
+  c4.large       join/spark/bigdata     10   0.5717      0.06293    1.731e-05   0.9116    0.1414             0.2301      4        True
+  c4.large          join/spark/huge     10   0.3747      0.07137    0.0007734   0.7751    0.1603             0.3189      4        True
+  c4.large         lr/spark/bigdata      9   0.2718      0.04611    0.0006027   0.8323   0.08517             0.1428      6        True
+  c4.large            lr/spark/huge     10   0.3493      0.08899     0.004389   0.6582    0.1999             0.4082      4        True
+  c4.large  pagerank/hadoop/bigdata     10   0.7249      0.02879    6.632e-09   0.9875   0.06469              0.103      4        True
+  c4.large     pagerank/hadoop/huge     10   0.5884      0.03719    2.547e-07    0.969   0.08356             0.1384      4        True
+  c4.large      pagerank/spark/huge      7   0.6363       0.0833    0.0006117   0.9211    0.1045             0.1701     10        True
+  c4.large  terasort/hadoop/bigdata      9    0.783      0.03826    1.667e-07   0.9836   0.07066             0.1453      6        True
+  c4.large     terasort/hadoop/huge     10   0.8977      0.06429    6.703e-07   0.9606    0.1444             0.2678      4        True
+  c4.large wordcount/hadoop/bigdata     10   0.8676      0.01972    7.849e-11   0.9959    0.0443            0.08735      4        True
+  c4.large    wordcount/hadoop/huge     10   0.8154      0.03974    3.332e-08   0.9814   0.08928             0.2039      4        True
+ c4.xlarge       join/spark/bigdata      8   0.5254      0.07684    0.0004809   0.8863    0.1075             0.1693      4        True
+ c4.xlarge          join/spark/huge      8   0.2603      0.07986      0.01726   0.6391    0.1117             0.1808      4        True
+ c4.xlarge         lr/spark/bigdata      8   0.3556       0.1021      0.01311   0.6689    0.1429             0.2824      4        True
+ c4.xlarge            lr/spark/huge      8   0.1671       0.1162       0.2007   0.2561    0.1627             0.2714      4        True
+ c4.xlarge  pagerank/hadoop/bigdata      8   0.6782      0.02884    3.877e-07   0.9893   0.04035             0.0719      4        True
+ c4.xlarge     pagerank/hadoop/huge      8   0.5178      0.04744    3.511e-05    0.952   0.06639              0.104      4        True
+ c4.xlarge   pagerank/spark/bigdata      3   0.9296      0.03162      0.02165   0.9988   0.01193            0.01598     10        True
+ c4.xlarge      pagerank/spark/huge      7   0.7945      0.06106     4.78e-05   0.9713   0.06312             0.1055      6        True
+ c4.xlarge  terasort/hadoop/bigdata      6   0.6614       0.1441      0.01011   0.8404    0.1439             0.2431      6        True
+ c4.xlarge     terasort/hadoop/huge      8   0.8488      0.07248    2.339e-05   0.9581    0.1014              0.227      4        True
+ c4.xlarge wordcount/hadoop/bigdata      7    0.747      0.02646    1.045e-06   0.9938   0.03294            0.07012      4        True
+ c4.xlarge    wordcount/hadoop/huge      8   0.6558        0.036    1.764e-06   0.9822   0.05038            0.07655      4        True
+m4.2xlarge       join/spark/bigdata      5   0.3109      0.06436      0.01691   0.8861   0.04325            0.06395      4        True
+m4.2xlarge          join/spark/huge      5  -0.0291      0.07052       0.7076  0.05372   0.04738            0.07202      4       False
+m4.2xlarge         lr/spark/bigdata      3 -0.01813     0.006738       0.2266   0.8786  0.003056           0.004274      4       False
+m4.2xlarge            lr/spark/huge      5  -0.4235       0.1535      0.07026   0.7172    0.1032             0.1836      4       False
+m4.2xlarge  pagerank/hadoop/bigdata      5     0.63      0.02598    0.0001537   0.9949   0.01746            0.03189      4        True
+m4.2xlarge     pagerank/hadoop/huge      5    0.342      0.06327      0.01241   0.9069   0.04251            0.07318      4        True
+m4.2xlarge   pagerank/spark/bigdata      5   0.9724       0.1211     0.004038   0.9555   0.08141             0.1394      4        True
+m4.2xlarge      pagerank/spark/huge      5    0.367       0.1152      0.04983    0.772   0.07738             0.1111      4        True
+m4.2xlarge  terasort/hadoop/bigdata      5   0.5386      0.08946     0.009184   0.9236   0.06011            0.07436      4        True
+m4.2xlarge     terasort/hadoop/huge      5    0.824       0.3744       0.1151   0.6176    0.2516             0.4583      4        True
+m4.2xlarge wordcount/hadoop/bigdata      5   0.7613      0.03527    0.0002176   0.9936    0.0237            0.04072      4        True
+m4.2xlarge    wordcount/hadoop/huge      5    0.716       0.1375      0.01375   0.9004   0.09238             0.1665      4        True
+  m4.large       join/spark/bigdata     10   0.5616      0.07799    9.238e-05   0.8663    0.1752             0.3029      4        True
+  m4.large          join/spark/huge     10    0.313      0.08765     0.007277   0.6146    0.1969             0.3103      4        True
+  m4.large         lr/spark/bigdata      9   0.3382       0.1212      0.02691   0.5265    0.2239             0.3529      6        True
+  m4.large            lr/spark/huge      9   0.1284        0.197       0.5355  0.05718    0.4034             0.8453      4        True
+  m4.large  pagerank/hadoop/bigdata     10   0.7426      0.02429    1.422e-09   0.9915   0.05457            0.07949      4        True
+  m4.large     pagerank/hadoop/huge     10   0.6008      0.03886    3.046e-07   0.9676   0.08731             0.1335      4        True
+  m4.large   pagerank/spark/bigdata      8   0.8272      0.07193    2.596e-05   0.9566    0.1202             0.2075      6        True
+  m4.large      pagerank/spark/huge     10   0.5666       0.1012    0.0005122   0.7966    0.2275             0.3424      4        True
+  m4.large  terasort/hadoop/bigdata      9   0.8092      0.02282    3.681e-09   0.9945   0.04215            0.08319      6        True
+  m4.large     terasort/hadoop/huge     10   0.9398      0.03777     7.27e-09   0.9872   0.08485             0.1751      4        True
+  m4.large wordcount/hadoop/bigdata     10   0.8152      0.02546    9.844e-10   0.9923   0.05719            0.08577      4        True
+  m4.large    wordcount/hadoop/huge     10   0.8736      0.03677    1.048e-08    0.986   0.08261             0.1294      4        True
+ m4.xlarge       join/spark/bigdata      8   0.5223      0.06752     0.000245   0.9089   0.09448             0.1513      4        True
+ m4.xlarge          join/spark/huge      7   0.2162      0.08256      0.04719   0.5783    0.1124             0.1789      4        True
+ m4.xlarge         lr/spark/bigdata      8   0.2347        0.151       0.1711   0.2871    0.2113             0.4032      4        True
+ m4.xlarge            lr/spark/huge      8  -0.3358      0.06916     0.002836   0.7971   0.09678             0.1631      4       False
+ m4.xlarge  pagerank/hadoop/bigdata      8   0.6795        0.035     1.21e-06   0.9843   0.04898            0.07027      4        True
+ m4.xlarge     pagerank/hadoop/huge      8   0.5147      0.03767    9.549e-06   0.9689   0.05271             0.1027      4        True
+ m4.xlarge   pagerank/spark/bigdata      7   0.7855      0.08106    0.0001987   0.9495   0.08379             0.1743      6        True
+ m4.xlarge      pagerank/spark/huge      8   0.5254       0.1059     0.002549    0.804    0.1482             0.2599      4        True
+ m4.xlarge  terasort/hadoop/bigdata      7   0.6183      0.06484    0.0002145   0.9479   0.06702             0.1377      6        True
+ m4.xlarge     terasort/hadoop/huge      8    0.901      0.08618    4.494e-05    0.948    0.1206             0.2333      4        True
+ m4.xlarge wordcount/hadoop/bigdata      8   0.7858      0.02649     9.73e-08   0.9932   0.03707            0.07078      4        True
+ m4.xlarge    wordcount/hadoop/huge      8   0.7493      0.04802    4.389e-06   0.9759    0.0672             0.1238      4        True
+r4.2xlarge       join/spark/bigdata      5   0.4507      0.06619     0.006477   0.9392   0.04448             0.0586      4        True
+r4.2xlarge          join/spark/huge      5   0.1811      0.09035       0.1388   0.5725   0.06071              0.104      4        True
+r4.2xlarge         lr/spark/bigdata      5  -0.1329      0.09676       0.2634   0.3859   0.06502             0.1099      4       False
+r4.2xlarge            lr/spark/huge      5  -0.3913       0.1961       0.1399   0.5703    0.1318             0.2323      4       False
+r4.2xlarge  pagerank/hadoop/bigdata      5   0.5928      0.05453     0.001666   0.9752   0.03665            0.06085      4        True
+r4.2xlarge     pagerank/hadoop/huge      5   0.4199      0.03631     0.001389   0.9781    0.0244            0.02989      4        True
+r4.2xlarge   pagerank/spark/bigdata      5    0.805      0.05848    0.0008297   0.9844    0.0393            0.05045      4        True
+r4.2xlarge      pagerank/spark/huge      5   0.3884      0.09722       0.0281   0.8418   0.06533             0.0843      4        True
+r4.2xlarge  terasort/hadoop/bigdata      5      0.5       0.2983       0.1923   0.4836    0.2005             0.3129      4        True
+r4.2xlarge     terasort/hadoop/huge      5     1.37       0.2388      0.01051   0.9165    0.1605             0.2697      4       False
+r4.2xlarge wordcount/hadoop/bigdata      5   0.7911      0.04817    0.0004913    0.989   0.03237            0.05427      4        True
+r4.2xlarge    wordcount/hadoop/huge      5   0.7439      0.07628      0.00229   0.9694   0.05126             0.0928      4        True
+  r4.large       join/spark/bigdata     10   0.6657      0.05154    1.222e-06   0.9542    0.1158             0.2192      4        True
+  r4.large          join/spark/huge     10   0.4238      0.06146     0.000125    0.856    0.1381             0.2385      4        True
+  r4.large         lr/spark/bigdata      9  0.06614      0.08675       0.4707  0.07668    0.1602             0.3392      6        True
+  r4.large            lr/spark/huge     10 -0.07514       0.1153        0.533  0.05037    0.2592             0.5627      4       False
+  r4.large  pagerank/hadoop/bigdata     10   0.7413      0.02796    4.409e-09   0.9887   0.06283             0.1326      4        True
+  r4.large     pagerank/hadoop/huge     10   0.6078      0.03578    1.464e-07    0.973   0.08039             0.1345      4        True
+  r4.large   pagerank/spark/bigdata     10   0.7591      0.05357    5.992e-07   0.9617    0.1204             0.2312      4        True
+  r4.large      pagerank/spark/huge     10   0.4915      0.06909    0.0001007   0.8635    0.1552             0.3063      4        True
+  r4.large  terasort/hadoop/bigdata      9   0.7794      0.02389    6.579e-09   0.9935   0.04412            0.08868      6        True
+  r4.large     terasort/hadoop/huge     10   0.8557      0.03732     1.39e-08    0.985   0.08385             0.1383      4        True
+  r4.large wordcount/hadoop/bigdata      9   0.8464      0.02469    4.655e-09   0.9941   0.05392             0.1221      4        True
+  r4.large    wordcount/hadoop/huge     10   0.8217      0.04039    3.563e-08    0.981   0.09074              0.157      4        True
+ r4.xlarge       join/spark/bigdata      8   0.5703      0.06893    0.0001687   0.9194   0.09645             0.1659      4        True
+ r4.xlarge          join/spark/huge      8   0.3089      0.06177     0.002449   0.8065   0.08643             0.1624      4        True
+ r4.xlarge         lr/spark/bigdata      8  -0.1182      0.05434      0.07258   0.4408   0.07603             0.1534      4       False
+ r4.xlarge            lr/spark/huge      8  -0.3989      0.08172     0.002763   0.7988    0.1144              0.192      4       False
+ r4.xlarge  pagerank/hadoop/bigdata      8   0.6755        0.034    1.054e-06    0.985   0.04757            0.07759      4        True
+ r4.xlarge     pagerank/hadoop/huge      8   0.5347      0.03933     9.83e-06   0.9686   0.05503             0.1109      4        True
+ r4.xlarge   pagerank/spark/bigdata      8   0.7517       0.0556    1.016e-05   0.9682   0.07781             0.1258      4        True
+ r4.xlarge      pagerank/spark/huge      8   0.4623      0.07229    0.0006884   0.8721    0.1012             0.1557      4        True
+ r4.xlarge  terasort/hadoop/bigdata      8   0.8041      0.04276    1.461e-06   0.9833   0.05984             0.1215      4        True
+ r4.xlarge     terasort/hadoop/huge      8   0.9594      0.07692    1.623e-05   0.9629    0.1076             0.2038      4        True
+ r4.xlarge wordcount/hadoop/bigdata      8   0.7498      0.04898    4.909e-06    0.975   0.06853             0.1102      4        True
+ r4.xlarge    wordcount/hadoop/huge      8   0.7619      0.03989    1.333e-06   0.9838   0.05582            0.09704      4        True
+
+== Admissibility: is beta_i in (0, 1)? ==
+  admissible    95 / 106
+  excluded      11  (beta outside (0,1): v_i would not be both increasing and concave)
+   vm_type                label      beta  beta_pvalue       r2
+c4.2xlarge        lr/spark/huge -0.010925     0.947256 0.001717
+m4.2xlarge      join/spark/huge -0.029100     0.707567 0.053717
+m4.2xlarge     lr/spark/bigdata -0.018125     0.226580 0.878586
+m4.2xlarge        lr/spark/huge -0.423498     0.070265 0.717169
+ m4.xlarge        lr/spark/huge -0.335806     0.002836 0.797116
+r4.2xlarge     lr/spark/bigdata -0.132859     0.263356 0.385921
+r4.2xlarge        lr/spark/huge -0.391279     0.139940 0.570316
+r4.2xlarge terasort/hadoop/huge  1.370346     0.010506 0.916517
+  r4.large        lr/spark/huge -0.075143     0.533024 0.050375
+ r4.xlarge     lr/spark/bigdata -0.118171     0.072579 0.440810
+ r4.xlarge        lr/spark/huge -0.398891     0.002763 0.798823
+
+== Fit quality among admissible profiles ==
+  R^2            min 0.0559   median 0.9566   max 0.9988
+  RMSE (log)     min 0.0119   median 0.0814   max 0.4034
+  max |resid|    worst 0.8453 log units (= factor 2.33)
+  beta not distinguishable from 0 at alpha=0.05: 10 profile(s)
+    These pass the (0,1) rule but their measured throughput barely
+    responds to node count; carry them as a Phase 5 sensitivity axis.
+   vm_type                   label     beta  beta_stderr  beta_pvalue       r2
+c4.2xlarge         join/spark/huge 0.051619     0.122483     0.701808 0.055895
+c4.2xlarge        lr/spark/bigdata 0.467099     0.181939     0.082685 0.687214
+c4.2xlarge terasort/hadoop/bigdata 0.344969     0.276426     0.338340 0.437794
+ c4.xlarge           lr/spark/huge 0.167056     0.116242     0.200710 0.256079
+m4.2xlarge    terasort/hadoop/huge 0.823967     0.374354     0.115060 0.617569
+  m4.large           lr/spark/huge 0.128378     0.197024     0.535468 0.057184
+ m4.xlarge        lr/spark/bigdata 0.234696     0.150992     0.171095 0.287075
+r4.2xlarge         join/spark/huge 0.181088     0.090351     0.138750 0.572474
+r4.2xlarge terasort/hadoop/bigdata 0.499985     0.298302     0.192312 0.483588
+  r4.large        lr/spark/bigdata 0.066144     0.086755     0.470710 0.076675
+
+== Departures from monotonicity/concavity in the RAW data ==
+  (reported per profile, not smoothed away; the power-law fit imposes both)
+  raw data monotonically increasing: 40 / 106 profiles
+  raw data concave (non-increasing secant slopes): 8 / 106 profiles
+   vm_type                    label  n_incr_violations  n_incr_pairs  n_conc_violations  n_conc_triples  admissible
+c4.2xlarge       join/spark/bigdata                  2             4                  2               3        True
+c4.2xlarge          join/spark/huge                  2             4                  2               3        True
+c4.2xlarge         lr/spark/bigdata                  1             4                  1               3        True
+c4.2xlarge            lr/spark/huge                  1             4                  1               3       False
+c4.2xlarge  pagerank/hadoop/bigdata                  0             4                  1               3        True
+c4.2xlarge     pagerank/hadoop/huge                  1             4                  1               3        True
+c4.2xlarge      pagerank/spark/huge                  0             4                  0               3        True
+c4.2xlarge  terasort/hadoop/bigdata                  1             3                  0               2        True
+c4.2xlarge     terasort/hadoop/huge                  1             4                  1               3        True
+c4.2xlarge wordcount/hadoop/bigdata                  0             4                  1               3        True
+c4.2xlarge    wordcount/hadoop/huge                  0             4                  1               3        True
+  c4.large       join/spark/bigdata                  2             9                  4               8        True
+  c4.large          join/spark/huge                  4             9                  3               8        True
+  c4.large         lr/spark/bigdata                  1             8                  3               7        True
+  c4.large            lr/spark/huge                  3             9                  4               8        True
+  c4.large  pagerank/hadoop/bigdata                  0             9                  2               8        True
+  c4.large     pagerank/hadoop/huge                  1             9                  2               8        True
+  c4.large      pagerank/spark/huge                  2             6                  2               5        True
+  c4.large  terasort/hadoop/bigdata                  1             8                  4               7        True
+  c4.large     terasort/hadoop/huge                  1             9                  4               8        True
+  c4.large wordcount/hadoop/bigdata                  0             9                  2               8        True
+  c4.large    wordcount/hadoop/huge                  1             9                  4               8        True
+ c4.xlarge       join/spark/bigdata                  1             7                  2               6        True
+ c4.xlarge          join/spark/huge                  2             7                  2               6        True
+ c4.xlarge         lr/spark/bigdata                  2             7                  3               6        True
+ c4.xlarge            lr/spark/huge                  3             7                  2               6        True
+ c4.xlarge  pagerank/hadoop/bigdata                  0             7                  3               6        True
+ c4.xlarge     pagerank/hadoop/huge                  1             7                  3               6        True
+ c4.xlarge   pagerank/spark/bigdata                  0             2                  0               1        True
+ c4.xlarge      pagerank/spark/huge                  0             6                  2               5        True
+ c4.xlarge  terasort/hadoop/bigdata                  0             5                  3               4        True
+ c4.xlarge     terasort/hadoop/huge                  1             7                  2               6        True
+ c4.xlarge wordcount/hadoop/bigdata                  0             6                  2               5        True
+ c4.xlarge    wordcount/hadoop/huge                  0             7                  3               6        True
+m4.2xlarge       join/spark/bigdata                  1             4                  1               3        True
+m4.2xlarge          join/spark/huge                  2             4                  2               3       False
+m4.2xlarge         lr/spark/bigdata                  2             2                  0               1       False
+m4.2xlarge            lr/spark/huge                  3             4                  2               3       False
+m4.2xlarge  pagerank/hadoop/bigdata                  0             4                  1               3        True
+m4.2xlarge     pagerank/hadoop/huge                  1             4                  1               3        True
+m4.2xlarge   pagerank/spark/bigdata                  0             4                  1               3        True
+m4.2xlarge      pagerank/spark/huge                  1             4                  0               3        True
+m4.2xlarge  terasort/hadoop/bigdata                  1             4                  1               3        True
+m4.2xlarge     terasort/hadoop/huge                  1             4                  2               3        True
+m4.2xlarge wordcount/hadoop/bigdata                  0             4                  1               3        True
+m4.2xlarge    wordcount/hadoop/huge                  1             4                  1               3        True
+  m4.large       join/spark/bigdata                  1             9                  2               8        True
+  m4.large          join/spark/huge                  4             9                  4               8        True
+  m4.large         lr/spark/bigdata                  3             8                  3               7        True
+  m4.large            lr/spark/huge                  5             8                  3               7        True
+  m4.large  pagerank/hadoop/bigdata                  0             9                  3               8        True
+  m4.large     pagerank/hadoop/huge                  0             9                  1               8        True
+  m4.large   pagerank/spark/bigdata                  1             7                  2               6        True
+  m4.large      pagerank/spark/huge                  1             9                  3               8        True
+  m4.large  terasort/hadoop/bigdata                  0             8                  3               7        True
+  m4.large     terasort/hadoop/huge                  0             9                  4               8        True
+  m4.large wordcount/hadoop/bigdata                  0             9                  4               8        True
+  m4.large    wordcount/hadoop/huge                  0             9                  3               8        True
+ m4.xlarge       join/spark/bigdata                  1             7                  1               6        True
+ m4.xlarge          join/spark/huge                  2             6                  2               5        True
+ m4.xlarge         lr/spark/bigdata                  3             7                  1               6        True
+ m4.xlarge            lr/spark/huge                  5             7                  2               6       False
+ m4.xlarge  pagerank/hadoop/bigdata                  0             7                  2               6        True
+ m4.xlarge     pagerank/hadoop/huge                  1             7                  1               6        True
+ m4.xlarge   pagerank/spark/bigdata                  1             6                  2               5        True
+ m4.xlarge      pagerank/spark/huge                  1             7                  2               6        True
+ m4.xlarge  terasort/hadoop/bigdata                  1             6                  2               5        True
+ m4.xlarge     terasort/hadoop/huge                  1             7                  2               6        True
+ m4.xlarge wordcount/hadoop/bigdata                  0             7                  3               6        True
+ m4.xlarge    wordcount/hadoop/huge                  0             7                  3               6        True
+r4.2xlarge       join/spark/bigdata                  0             4                  0               3        True
+r4.2xlarge          join/spark/huge                  2             4                  1               3        True
+r4.2xlarge         lr/spark/bigdata                  3             4                  1               3       False
+r4.2xlarge            lr/spark/huge                  3             4                  2               3       False
+r4.2xlarge  pagerank/hadoop/bigdata                  0             4                  1               3        True
+r4.2xlarge     pagerank/hadoop/huge                  0             4                  1               3        True
+r4.2xlarge   pagerank/spark/bigdata                  0             4                  1               3        True
+r4.2xlarge      pagerank/spark/huge                  1             4                  0               3        True
+r4.2xlarge  terasort/hadoop/bigdata                  1             4                  2               3        True
+r4.2xlarge     terasort/hadoop/huge                  1             4                  1               3       False
+r4.2xlarge wordcount/hadoop/bigdata                  0             4                  1               3        True
+r4.2xlarge    wordcount/hadoop/huge                  0             4                  1               3        True
+  r4.large       join/spark/bigdata                  1             9                  1               8        True
+  r4.large          join/spark/huge                  1             9                  2               8        True
+  r4.large         lr/spark/bigdata                  4             8                  3               7        True
+  r4.large            lr/spark/huge                  5             9                  3               8       False
+  r4.large  pagerank/hadoop/bigdata                  0             9                  3               8        True
+  r4.large     pagerank/hadoop/huge                  0             9                  4               8        True
+  r4.large   pagerank/spark/bigdata                  1             9                  2               8        True
+  r4.large      pagerank/spark/huge                  2             9                  2               8        True
+  r4.large  terasort/hadoop/bigdata                  0             8                  4               7        True
+  r4.large     terasort/hadoop/huge                  1             9                  5               8        True
+  r4.large wordcount/hadoop/bigdata                  0             8                  3               7        True
+  r4.large    wordcount/hadoop/huge                  0             9                  4               8        True
+ r4.xlarge       join/spark/bigdata                  1             7                  2               6        True
+ r4.xlarge          join/spark/huge                  1             7                  4               6        True
+ r4.xlarge         lr/spark/bigdata                  4             7                  3               6       False
+ r4.xlarge            lr/spark/huge                  6             7                  3               6       False
+ r4.xlarge  pagerank/hadoop/bigdata                  0             7                  1               6        True
+ r4.xlarge     pagerank/hadoop/huge                  1             7                  2               6        True
+ r4.xlarge   pagerank/spark/bigdata                  0             7                  3               6        True
+ r4.xlarge      pagerank/spark/huge                  1             7                  0               6        True
+ r4.xlarge  terasort/hadoop/bigdata                  0             7                  4               6        True
+ r4.xlarge     terasort/hadoop/huge                  0             7                  2               6        True
+ r4.xlarge wordcount/hadoop/bigdata                  1             7                  3               6        True
+ r4.xlarge    wordcount/hadoop/huge                  0             7                  3               6        True
+
+Wrote results/fit_diagnostics.csv (106 rows)
+Wrote results/fit_observed_vs_fitted.csv (785 rows)
