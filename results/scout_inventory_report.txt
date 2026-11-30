@@ -1,0 +1,108 @@
+Scout multi-node dataset: 1242 runs in data/scout/dataset/osr_multiple_nodes
+
+== Schema (report.json + record id) ==
+  record_id                    object
+  nodes                        int64
+  vm_type                      object
+  workload                     object
+  framework                    object
+  datasize                     object
+  run                          int64
+  completed                    bool
+  has_input_size               bool
+  usable                       bool
+  elapsed_time_s               float64
+  input_size_bytes             float64
+  throughput_bps               float64
+  scout_throughput_cluster     float64
+  program                      object
+  timestamp                    object
+
+== Run filtering ==
+  total runs                 1242  (1 measurement per configuration)
+  completed                  1167
+  not completed                75  of which 37 ran past 7000 s (2-hour timeout); the rest failed early
+  input_size recorded         789  (453 carry the sentinel -1)
+  usable (both conditions)    789
+
+== Value domains ==
+  vm_type    ( 9) ['c4.2xlarge', 'c4.large', 'c4.xlarge', 'm4.2xlarge', 'm4.large', 'm4.xlarge', 'r4.2xlarge', 'r4.large', 'r4.xlarge']
+  framework  ( 3) ['hadoop', 'spark', 'spark1.5']
+  datasize   ( 2) ['bigdata', 'huge']
+  workload   ( 8) ['join', 'kmeans', 'lr', 'naive-bayes', 'pagerank', 'regression', 'terasort', 'wordcount']
+  nodes      (11) [10, 12, 16, 20, 24, 32, 4, 40, 48, 6, 8]
+  run        ( 1) [1]
+
+== Missing input size: two distinct causes ==
+   workload framework  total  missing  all_missing
+       join     spark    138        1        False
+     kmeans  spark1.5    138      138         True
+         lr     spark    138        6        False
+naive-bayes  spark1.5    138      138         True
+   pagerank    hadoop    138        0        False
+   pagerank     spark    138       23        False
+ regression  spark1.5    138      138         True
+   terasort    hadoop    138        7        False
+  wordcount    hadoop    138        2        False
+
+  (a) 3 applications have input_size missing in EVERY run:
+      kmeans/spark1.5, naive-bayes/spark1.5, regression/spark1.5
+      These are driven by input *parameters*, not data inputs, so 'input bytes'
+      does not exist and the proposal's throughput is undefined. Excluded:
+      3 applications x 2 input sizes = 6 of the 18 workload profiles.
+  (b) 39 scattered runs elsewhere, of which 0 completed -- i.e. all of them aborted before
+      the report was written (their 'program' field is empty too), so the
+      'completed' filter already removes them. No profile is lost to this.
+
+== Throughput definition cross-check (usable runs) ==
+  input_size/elapsed_time vs Scout's precomputed throughput_cluster:
+    max relative difference 5.721e-07  (median 1.175e-08)
+  -> the proposal's definition reproduces Scout's own cluster throughput
+
+== Is the input setting fixed across a profile's observations? ==
+  max relative input_size spread over eligible profiles: 1.07e-04
+  OK: input size is fixed to within measurement noise (generated data),
+      so throughput differences across node counts reflect elapsed time.
+
+== Node-count grid per instance type (usable / attempted, over all 18 profiles) ==
+  c4.2xlarge   4:10/18 6:11/18 8:11/18 10:12/18 12:12/18
+  c4.large     4:8/18 6:10/18 8:10/18 10:11/18 12:11/18 16:11/18 24:11/18 32:11/18 40:12/18 48:12/18
+  c4.xlarge    4:9/18 6:11/18 8:11/18 10:12/18 12:10/18 16:11/18 20:11/18 24:12/18
+  m4.2xlarge   4:12/18 6:12/18 8:11/18 10:11/18 12:12/18
+  m4.large     4:9/18 6:11/18 8:11/18 10:12/18 12:12/18 16:12/18 24:12/18 32:12/18 40:12/18 48:12/18
+  m4.xlarge    4:10/18 6:12/18 8:12/18 10:12/18 12:11/18 16:12/18 20:12/18 24:12/18
+  r4.2xlarge   4:12/18 6:12/18 8:12/18 10:12/18 12:12/18
+  r4.large     4:10/18 6:12/18 8:12/18 10:11/18 12:12/18 16:12/18 24:12/18 32:12/18 40:12/18 48:12/18
+  r4.xlarge    4:12/18 6:12/18 8:12/18 10:12/18 12:12/18 16:12/18 20:12/18 24:12/18
+
+== Eligible workload profiles (>= 3 distinct usable node counts) ==
+   vm_type  profiles  eligible  max_node_counts  total_usable_runs
+  r4.large        18        12               10                117
+  m4.large        18        12               10                115
+ r4.xlarge        18        12                8                 96
+ m4.xlarge        18        12                8                 93
+ c4.xlarge        18        12                8                 87
+r4.2xlarge        18        12                5                 60
+m4.2xlarge        18        12                5                 58
+  c4.large        18        11               10                107
+c4.2xlarge        18        11                5                 56
+
+== Candidate users on the recommended instance type: r4.large ==
+ workload framework datasize  n_usable  n_node_counts  min_nodes  max_nodes                node_counts
+     join     spark  bigdata        10             10          4         48 4,6,8,10,12,16,24,32,40,48
+     join     spark     huge        10             10          4         48 4,6,8,10,12,16,24,32,40,48
+       lr     spark  bigdata         9              9          6         48   6,8,10,12,16,24,32,40,48
+       lr     spark     huge        10             10          4         48 4,6,8,10,12,16,24,32,40,48
+ pagerank    hadoop  bigdata        10             10          4         48 4,6,8,10,12,16,24,32,40,48
+ pagerank    hadoop     huge        10             10          4         48 4,6,8,10,12,16,24,32,40,48
+ pagerank     spark  bigdata        10             10          4         48 4,6,8,10,12,16,24,32,40,48
+ pagerank     spark     huge        10             10          4         48 4,6,8,10,12,16,24,32,40,48
+ terasort    hadoop  bigdata         9              9          6         48   6,8,10,12,16,24,32,40,48
+ terasort    hadoop     huge        10             10          4         48 4,6,8,10,12,16,24,32,40,48
+wordcount    hadoop  bigdata         9              9          4         48    4,6,8,12,16,24,32,40,48
+wordcount    hadoop     huge        10             10          4         48 4,6,8,10,12,16,24,32,40,48
+
+  12 eligible workload profiles on r4.large, of 18 total (6 excluded for missing input size, 0 for too few node counts).
+
+Wrote results/scout_runs.csv (1242 rows)
+Wrote results/scout_profiles.csv (162 rows)

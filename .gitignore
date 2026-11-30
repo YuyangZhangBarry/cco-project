@@ -1,0 +1,16 @@
+# Raw Scout download (re-fetchable; see README.md "Data")
+data/scout/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
+
+# Third-party reference papers (the proposal's citations [1]-[4]); kept locally, not redistributed
+/A game-theoretic model*.pdf
+/Efficiency Loss in a Network Resource Allocation Game.pdf
+/QoS driven cost-efficient*.pdf
+/rate control for communication networks.pdf
