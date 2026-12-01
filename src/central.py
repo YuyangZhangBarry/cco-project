@@ -65,15 +65,19 @@ _BRENT_RTOL = 8.881784197001252e-16  # 4 * eps, the smallest value brentq accept
 _BRACKET_PAD = 1e-9
 
 #: Options passed to the conic solver. Two of these matter for the cross-check to mean
-#: anything:
+#: anything. Figures below are worst cases over the 200-instance sweep that
+#: ``python -m src.central`` runs (seed 20261130), so they are reproducible from the repo:
 #:
 #: * ``approx=False`` on :func:`cvxpy.power` (set at the call site, not here). By default
 #:   CVXPY replaces an irrational exponent by a nearby rational -- for our fitted betas
 #:   the warning it prints reports an error around ``1e-6`` -- which makes it solve a
-#:   *different* problem and caps agreement at that error. ``approx=False`` canonicalizes
-#:   to power cones and keeps ``beta_i`` exact.
-#: * the tightened tolerances below. At Clarabel's defaults the allocations agree only to
-#:   about ``5e-5 C``; at ``1e-12`` they agree to ``1e-5 C`` and the welfares to ``2e-11``.
+#:   *different* problem. With ``approx=True`` the sweep leaves ``2.4e-4 C`` on the
+#:   allocation, above :data:`CROSS_CHECK_XTOL`, and tightening the tolerances below does
+#:   not improve it at all (still ``2.4e-4 C``), because the error is in the model and not
+#:   in the solve. ``approx=False`` canonicalizes to power cones and keeps ``beta_i`` exact.
+#: * the tightened tolerances below. With ``approx=False``, Clarabel's defaults give
+#:   ``7.6e-5 C`` on the allocation and ``5.8e-9`` on ``W`` -- inside the tolerances, but
+#:   with almost no margin; at ``1e-12`` the sweep improves to ``1.3e-5 C`` and ``2.4e-10``.
 #:   Some instances then report ``optimal_inaccurate``, which :func:`solve_central_cvxpy`
 #:   accepts -- the point of the check is the returned point, which is compared explicitly.
 CVXPY_SOLVER = "CLARABEL"
@@ -81,17 +85,18 @@ CVXPY_SOLVER_OPTS: dict[str, float | int] = {
     "tol_gap_abs": 1e-12, "tol_gap_rel": 1e-12, "tol_feas": 1e-12, "max_iter": 1000,
 }
 
-#: Tolerances for :func:`cross_check`, chosen from the worst case over 300 random
-#: instances (``1e-5 C`` on the allocation, ``2e-11`` on ``W``) with roughly a decade of
-#: margin. The KKT solution is exact to ~1e-15; an interior-point method is not, so
-#: agreement is asserted at the accuracy one actually delivers.
+#: Tolerances for :func:`cross_check`, set from the worst case over the same 200-instance
+#: sweep (``1.3e-5 C`` on the allocation, ``2.4e-10`` on ``W``): a factor of ~8 of margin
+#: on the allocation and ~40 on ``W``. The KKT solution is exact to ~1e-15; an
+#: interior-point method is not, so agreement is asserted at the accuracy one delivers.
 #:
 #: The allocation is compared **in units of ``C``**, not coordinate-by-coordinate
 #: relatively: when the weights are very unequal, ``x_i = (a_i beta_i / ...)**(1/(1-beta_i))``
-#: spans twenty orders of magnitude, and no conic solver resolves a coordinate of size
-#: ``1e-20`` to a small *relative* error. Such a coordinate contributes nothing to ``W``
-#: or to the efficiency loss, so ``|x_cvx - x_kkt| / C`` is the metric with meaning here;
-#: the relative spread is still reported as a diagnostic.
+#: spans tens of orders of magnitude -- the smallest optimal share in that sweep is around
+#: ``1e-49 C`` -- and no conic solver resolves a coordinate that small to a small
+#: *relative* error. Such a coordinate contributes nothing to ``W`` or to the efficiency
+#: loss, so ``|x_cvx - x_kkt| / C`` is the metric with meaning here; the relative spread is
+#: still reported as a diagnostic.
 CROSS_CHECK_XTOL = 1e-4   # on max_i |x_cvx - x_kkt| / C
 CROSS_CHECK_WTOL = 1e-8   # relative, on W (flat at the optimum, hence much tighter)
 
