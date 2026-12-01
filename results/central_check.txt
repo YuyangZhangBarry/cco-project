@@ -1,0 +1,41 @@
+Phase 3 -- centralized optimum, r4.large workloads, equal weights
+
+Centralized optimum (P) for n = 11 users at C = 44
+  lambda* = 1.698893e-02   W(x_OPT) = 1.065815
+
+  user                                       a_i   beta_i    r_i      x_OPT_i   share   v_i(x_i)
+  r4.large:join/spark/bigdata             0.0909   0.6657    4.0     2.827854  0.0643   0.072169
+  r4.large:join/spark/huge                0.0909   0.4238    4.0     1.494039  0.0340   0.059887
+  r4.large:lr/spark/bigdata               0.0909   0.0661    6.0     0.289648  0.0066   0.074395
+  r4.large:pagerank/hadoop/bigdata        0.0909   0.7413    4.0     3.873585  0.0880   0.088770
+  r4.large:pagerank/hadoop/huge           0.0909   0.6078    4.0     2.360164  0.0536   0.065971
+  r4.large:pagerank/spark/bigdata         0.0909   0.7591    4.0     4.262632  0.0969   0.095405
+  r4.large:pagerank/spark/huge            0.0909   0.4915    4.0     1.753532  0.0399   0.060617
+  r4.large:terasort/hadoop/bigdata        0.0909   0.7794    6.0     1.153945  0.0262   0.025155
+  r4.large:terasort/hadoop/huge           0.0909   0.8557    4.0    10.200882  0.2318   0.202535
+  r4.large:wordcount/hadoop/bigdata       0.0909   0.8464    4.0     8.985325  0.2042   0.180346
+  r4.large:wordcount/hadoop/huge          0.0909   0.8217    4.0     6.798396  0.1545   0.140565
+
+  KKT residuals (relative):
+    stationarity  max_i |v_i'(x_i) - lambda*| / lambda*  = 2.042e-16
+    capacity      |sum_i x_i - C| / C                    = 1.615e-15
+    min_i x_i = 0.289648 > 0 (interior, as v_i'(0+) = +inf implies)
+
+  CVXPY cross-check (cvxpy:CLARABEL:optimal):
+    max_i |x_cvx - x_kkt| / C     = 1.243e-10 (tol 1e-04)
+    |W_cvx - W_kkt| / W_kkt       = 3.604e-14 (tol 1e-08)
+    (W_kkt - W_cvx) / W_kkt       = +3.604e-14 (>= 0 up to solver noise: the KKT point is optimal)
+    |lam_cvx - lam_kkt| / lam_kkt = 2.275e-09
+    max_i |x_cvx - x_kkt| / x_kkt = 1.411e-09 (diagnostic only -- see CROSS_CHECK_XTOL)
+
+Random-instance cross-check: 200 instances, n in [2, 12], C in [1, 500], seed 20261130
+  worst max_i |x_cvx - x_kkt| / C       = 1.319e-05 (tol 1e-04)
+  worst |W_cvx - W_kkt| / W_kkt         = 2.439e-10 (tol 1e-08)
+  most negative (W_kkt - W_cvx) / W_kkt = +0.000e+00 (tol -1e-08: CVXPY never beat the KKT point)
+  worst |lam_cvx - lam_kkt| / lam_kkt   = 2.974e-06
+  worst KKT stationarity residual       = 2.132e-15
+  worst KKT capacity residual           = 8.751e-15
+  worst max_i |x_cvx - x_kkt| / x_kkt   = 3.835e+35 (diagnostic only)
+    -- driven by the smallest coordinate in the sweep, x_i / C = 4.12e-49: a share that small is invisible to W and to the
+       efficiency loss, and no conic solver resolves it to small relative error. Hence the |.|/C metric above.
+  all instances agreed within tolerance (cross_check raises otherwise)

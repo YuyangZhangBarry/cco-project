@@ -1,0 +1,454 @@
+"""Phase 3: the centralized benchmark (P) -- KKT solver plus a CVXPY cross-check.
+
+The problem, with ``v_i(x) = a_i (x/r_i)**beta_i`` from :mod:`src.valuations`:
+
+    (P)   maximize_x   W(x) = sum_i v_i(x_i)
+          subject to   sum_i x_i <= C,   x_i >= 0.
+
+``W`` is concave and the feasible set is a compact convex simplex, so (P) has a maximizer
+and the KKT conditions are necessary and sufficient. Because ``0 < beta_i < 1`` gives
+``v_i'(0+) = +inf``, no optimal ``x_i`` can be zero (moving an epsilon of capacity to a
+zero coordinate raises ``W`` without bound in slope), and ``W`` is strictly increasing so
+the capacity constraint binds. Both facts remove any active-set enumeration: the
+*only* active constraint is ``sum_i x_i = C``.
+
+Stationarity against the single multiplier ``lambda > 0`` is then
+
+    v_i'(x_i) = a_i beta_i r_i**(-beta_i) x_i**(beta_i - 1) = lambda      for every i,
+
+which inverts in closed form (this is :meth:`Valuation.v_prime_inverse`):
+
+    x_i(lambda) = ( a_i beta_i / (lambda r_i**beta_i) ) ** (1 / (1 - beta_i)).
+
+Each ``x_i(lambda)`` is continuous and strictly decreasing in ``lambda`` with limits
+``+inf`` as ``lambda -> 0+`` and ``0`` as ``lambda -> inf``, so ``S(lambda) = sum_i
+x_i(lambda)`` is a strictly decreasing bijection onto ``(0, inf)`` and ``S(lambda) = C``
+has exactly one root ``lambda* > 0``. :func:`solve_central` brackets that root exactly
+(see :func:`lambda_bracket`) and finds it with Brent's method on ``log lambda``, with the
+residual itself taken in logs -- every quantity in the problem is a power of something,
+so logs are the well-conditioned coordinates.
+
+:func:`solve_central_cvxpy` re-solves (P) as a DCP program (``cp.power`` with exponent in
+``(0,1)`` is concave) and :func:`cross_check` asserts the two agree.
+
+Usage:
+    python -m src.central                 # demo on the r4.large fits + random instances
+    python -m src.central --capacity 40
+    python -m src.central --no-write
+"""
+
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Sequence
+
+import numpy as np
+from scipy.optimize import brentq
+from scipy.special import logsumexp
+
+from src.valuations import Valuation, welfare
+
+ROOT = Path(__file__).resolve().parents[1]
+RESULTS = ROOT / "results"
+
+#: Brent tolerances on ``t = log lambda``. ``S`` is smooth and strictly monotone here, so
+#: the root is found to near machine precision and the capacity residual inherits it.
+_BRENT_XTOL = 1e-15
+_BRENT_RTOL = 8.881784197001252e-16  # 4 * eps, the smallest value brentq accepts
+
+#: How far :func:`lambda_bracket` is widened in ``log lambda``, so that a root sitting
+#: exactly on an endpoint (symmetric instances) still shows a clean sign change. The
+#: residual changes by at least ``_BRACKET_PAD / (1 - max beta_i)`` across the padding,
+#: which is far above roundoff, and brentq narrows it back down to machine precision.
+_BRACKET_PAD = 1e-9
+
+#: Options passed to the conic solver. Two of these matter for the cross-check to mean
+#: anything:
+#:
+#: * ``approx=False`` on :func:`cvxpy.power` (set at the call site, not here). By default
+#:   CVXPY replaces an irrational exponent by a nearby rational -- for our fitted betas
+#:   the warning it prints reports an error around ``1e-6`` -- which makes it solve a
+#:   *different* problem and caps agreement at that error. ``approx=False`` canonicalizes
+#:   to power cones and keeps ``beta_i`` exact.
+#: * the tightened tolerances below. At Clarabel's defaults the allocations agree only to
+#:   about ``5e-5 C``; at ``1e-12`` they agree to ``1e-5 C`` and the welfares to ``2e-11``.
+#:   Some instances then report ``optimal_inaccurate``, which :func:`solve_central_cvxpy`
+#:   accepts -- the point of the check is the returned point, which is compared explicitly.
+CVXPY_SOLVER = "CLARABEL"
+CVXPY_SOLVER_OPTS: dict[str, float | int] = {
+    "tol_gap_abs": 1e-12, "tol_gap_rel": 1e-12, "tol_feas": 1e-12, "max_iter": 1000,
+}
+
+#: Tolerances for :func:`cross_check`, chosen from the worst case over 300 random
+#: instances (``1e-5 C`` on the allocation, ``2e-11`` on ``W``) with roughly a decade of
+#: margin. The KKT solution is exact to ~1e-15; an interior-point method is not, so
+#: agreement is asserted at the accuracy one actually delivers.
+#:
+#: The allocation is compared **in units of ``C``**, not coordinate-by-coordinate
+#: relatively: when the weights are very unequal, ``x_i = (a_i beta_i / ...)**(1/(1-beta_i))``
+#: spans twenty orders of magnitude, and no conic solver resolves a coordinate of size
+#: ``1e-20`` to a small *relative* error. Such a coordinate contributes nothing to ``W``
+#: or to the efficiency loss, so ``|x_cvx - x_kkt| / C`` is the metric with meaning here;
+#: the relative spread is still reported as a diagnostic.
+CROSS_CHECK_XTOL = 1e-4   # on max_i |x_cvx - x_kkt| / C
+CROSS_CHECK_WTOL = 1e-8   # relative, on W (flat at the optimum, hence much tighter)
+
+
+@dataclass(frozen=True)
+class CentralSolution:
+    """The solution of (P): allocation, welfare, and the capacity price ``lambda*``."""
+
+    x: np.ndarray
+    welfare: float
+    lam: float
+    capacity: float
+    method: str
+
+    @property
+    def n(self) -> int:
+        return int(self.x.size)
+
+    @property
+    def capacity_residual(self) -> float:
+        """``sum_i x_i - C``, relative to ``C``. Should be ~1e-15 for the KKT solver."""
+        return float(self.x.sum() - self.capacity) / self.capacity
+
+
+# -- the KKT solver ------------------------------------------------------------
+
+
+def _check_instance(vals: Sequence[Valuation], capacity: float) -> None:
+    if len(vals) == 0:
+        raise ValueError("need at least one user")
+    if not (capacity > 0.0 and np.isfinite(capacity)):
+        raise ValueError(f"need C > 0, got {capacity!r}")
+
+
+def log_allocation_at(vals: Sequence[Valuation], log_lam: float) -> np.ndarray:
+    """``log x_i(lambda)`` at ``log_lam = log lambda``.
+
+    Kept in logs so that a far-off bracket endpoint cannot overflow: ``x_i`` spans many
+    orders of magnitude as ``lambda`` sweeps, but ``log x_i`` is affine in ``log lambda``
+    with slope ``-1/(1 - beta_i) < 0``, which is also why ``S`` is strictly decreasing.
+    """
+    return np.array(
+        [
+            (np.log(v.a) + np.log(v.beta) - log_lam - v.beta * np.log(v.r_ref))
+            / (1.0 - v.beta)
+            for v in vals
+        ]
+    )
+
+
+def allocation_at(vals: Sequence[Valuation], lam: float) -> np.ndarray:
+    """``x_i(lambda) = (a_i beta_i / (lambda r_i**beta_i)) ** (1/(1-beta_i))``."""
+    if not (lam > 0.0 and np.isfinite(lam)):
+        raise ValueError(f"need lambda > 0, got {lam!r}")
+    return np.exp(log_allocation_at(vals, float(np.log(lam))))
+
+
+def lambda_bracket(vals: Sequence[Valuation], capacity: float) -> tuple[float, float]:
+    """An exact bracket ``[lo, hi]`` containing ``lambda*``, no expansion search needed.
+
+    *Lower end.* At the optimum every ``x_i <= C``, so ``lambda = v_i'(x_i) >= v_i'(C)``
+    for every ``i``; hence ``lambda* >= lo := max_i v_i'(C)``. Equivalently
+    ``S(lo) >= C``, because the maximizing user alone gets ``x = C`` there.
+
+    *Upper end.* Some user has ``x_i >= C/n``, so ``lambda = v_i'(x_i) <= v_i'(C/n)
+    <= hi := max_i v_i'(C/n)``. Equivalently ``S(hi) <= C``, since every coordinate is
+    then at most ``C/n``.
+
+    Both ends can be attained: ``n`` identical users with equal weights put ``lambda*``
+    exactly at ``hi``, where the residual is zero only up to roundoff. The bracket is
+    therefore padded by :data:`_BRACKET_PAD` in ``log lambda`` -- still a valid bracket,
+    since widening cannot lose the root, and now with a sign margin that dominates
+    floating-point noise.
+    """
+    n = len(vals)
+    lo = max(float(v.v_prime(capacity)) for v in vals)
+    hi = max(float(v.v_prime(capacity / n)) for v in vals)
+    return lo * np.exp(-_BRACKET_PAD), hi * np.exp(_BRACKET_PAD)
+
+
+def solve_central(vals: Sequence[Valuation], capacity: float) -> CentralSolution:
+    """Solve (P) by the KKT route: one monotone root-find for ``lambda*``."""
+    _check_instance(vals, capacity)
+    log_c = np.log(capacity)
+
+    if len(vals) == 1:
+        x = np.array([float(capacity)])
+        return CentralSolution(
+            x=x, welfare=welfare(vals, x), lam=float(vals[0].v_prime(capacity)),
+            capacity=float(capacity), method="kkt",
+        )
+
+    def residual(log_lam: float) -> float:
+        """``log S(lambda) - log C``: strictly decreasing, zero exactly at ``lambda*``."""
+        return float(logsumexp(log_allocation_at(vals, log_lam)) - log_c)
+
+    lo, hi = lambda_bracket(vals, capacity)
+    t_lo, t_hi = np.log(lo), np.log(hi)
+    f_lo, f_hi = residual(t_lo), residual(t_hi)
+    if f_lo < 0.0 or f_hi > 0.0:  # the bracket is a theorem; a violation is a bug
+        raise RuntimeError(
+            f"lambda bracket failed: residual({lo:.6g}) = {f_lo:.3e} should be >= 0 and "
+            f"residual({hi:.6g}) = {f_hi:.3e} should be <= 0"
+        )
+
+    t_star = brentq(residual, t_lo, t_hi, xtol=_BRENT_XTOL, rtol=_BRENT_RTOL)
+    x = np.exp(log_allocation_at(vals, t_star))
+    return CentralSolution(
+        x=x, welfare=welfare(vals, x), lam=float(np.exp(t_star)),
+        capacity=float(capacity), method="kkt",
+    )
+
+
+# -- KKT residuals -------------------------------------------------------------
+
+
+def kkt_residuals(vals: Sequence[Valuation], x: Sequence[float], lam: float,
+                  capacity: float) -> dict[str, float]:
+    """Residuals of the KKT system of (P) at ``(x, lambda)``, all relative.
+
+    With the capacity constraint binding and every ``x_i > 0``, the system is just
+    stationarity plus primal feasibility; complementary slackness holds by construction
+    and dual feasibility is ``lambda > 0``.
+    """
+    x = np.asarray(x, dtype=float)
+    if x.shape != (len(vals),):
+        raise ValueError(f"expected {len(vals)} allocations, got shape {x.shape}")
+    grad = np.array([float(v.v_prime(float(xi))) for v, xi in zip(vals, x)])
+    return {
+        "stationarity_rel": float(np.max(np.abs(grad - lam)) / lam),
+        "capacity_rel": float(abs(x.sum() - capacity) / capacity),
+        "min_x": float(x.min()),
+        "lambda": float(lam),
+    }
+
+
+# -- the CVXPY cross-check -----------------------------------------------------
+
+
+def solve_central_cvxpy(vals: Sequence[Valuation], capacity: float,
+                        solver: str | None = None,
+                        solver_opts: dict | None = None) -> CentralSolution:
+    """Re-solve (P) with CVXPY as an independent check of :func:`solve_central`.
+
+    ``v_i(x) = a_i r_i**(-beta_i) * x**beta_i`` is ``cp.power(x, beta_i)`` with
+    ``beta_i in (0,1)``, which CVXPY knows to be concave, so the program is DCP without
+    any reformulation on our part. ``approx=False`` keeps the fitted exponent exact --
+    see :data:`CVXPY_SOLVER_OPTS` for why that and the tightened tolerances are needed.
+    """
+    import warnings
+
+    import cvxpy as cp  # imported lazily: the KKT path must not depend on a solver
+
+    _check_instance(vals, capacity)
+    n = len(vals)
+    x = cp.Variable(n, nonneg=True)
+    terms = [
+        v.a * v.r_ref ** (-v.beta) * cp.power(x[i], v.beta, approx=False)
+        for i, v in enumerate(vals)
+    ]
+    prob = cp.Problem(cp.Maximize(cp.sum(cp.hstack(terms))), [cp.sum(x) <= capacity])
+    solver = solver or CVXPY_SOLVER
+    opts = dict(CVXPY_SOLVER_OPTS) if solver == CVXPY_SOLVER else {}
+    if solver_opts:
+        opts.update(solver_opts)
+    with warnings.catch_warnings():
+        # Asking for 1e-12 provokes "Solution may be inaccurate" on a minority of
+        # instances. That is the expected cost of the tighter request and not a problem
+        # here: the returned point is compared against the KKT solution explicitly in
+        # :func:`cross_check`, and the status is carried through in ``method`` below.
+        warnings.filterwarnings("ignore", message=".*Solution may be inaccurate.*")
+        prob.solve(solver=solver, **opts)
+    if prob.status not in ("optimal", "optimal_inaccurate"):
+        raise RuntimeError(f"CVXPY returned status {prob.status!r}")
+
+    x_hat = np.clip(np.asarray(x.value, dtype=float), 0.0, None)
+    # The dual of the capacity constraint is the same lambda the KKT route solves for.
+    lam = float(prob.constraints[0].dual_value)
+    name = prob.solver_stats.solver_name if prob.solver_stats else solver
+    return CentralSolution(
+        x=x_hat, welfare=welfare(vals, x_hat), lam=lam, capacity=float(capacity),
+        method=f"cvxpy:{name}:{prob.status}",
+    )
+
+
+def cross_check(vals: Sequence[Valuation], capacity: float, solver: str | None = None,
+                xtol: float = CROSS_CHECK_XTOL, wtol: float = CROSS_CHECK_WTOL,
+                raise_on_fail: bool = True) -> dict[str, float | str | bool]:
+    """Solve (P) both ways and compare. Raises on disagreement unless told not to.
+
+    Three comparisons: the allocations in units of ``C``, the welfares relatively, and
+    the one-sided check ``W(x_KKT) >= W(x_CVXPY)`` -- the KKT point claims to be optimal,
+    so a solver point beating it by more than ``wtol`` would be decisive evidence of a
+    bug in the derivation rather than solver noise.
+    """
+    kkt = solve_central(vals, capacity)
+    cvx = solve_central_cvxpy(vals, capacity, solver=solver)
+
+    x_abs = float(np.max(np.abs(cvx.x - kkt.x)) / capacity)
+    x_rel = float(np.max(np.abs(cvx.x - kkt.x) / kkt.x))
+    w_rel = float(abs(cvx.welfare - kkt.welfare) / abs(kkt.welfare))
+    w_gap = float((kkt.welfare - cvx.welfare) / abs(kkt.welfare))  # >= -wtol if KKT optimal
+    lam_rel = float(abs(cvx.lam - kkt.lam) / kkt.lam)
+    agrees = x_abs <= xtol and w_rel <= wtol and w_gap >= -wtol
+    out: dict[str, float | str | bool] = {
+        "n": len(vals),
+        "capacity": float(capacity),
+        "x_abs_diff_over_c": x_abs,
+        "x_rel_diff": x_rel,
+        "welfare_rel_diff": w_rel,
+        "welfare_gap_kkt_minus_cvxpy": w_gap,
+        "lambda_rel_diff": lam_rel,
+        "kkt_capacity_rel": abs(kkt.capacity_residual),
+        "kkt_stationarity_rel": kkt_residuals(vals, kkt.x, kkt.lam, capacity)[
+            "stationarity_rel"
+        ],
+        "solver": cvx.method,
+        "agrees": agrees,
+    }
+    if raise_on_fail and not agrees:
+        raise AssertionError(
+            f"KKT and CVXPY disagree on (P): max_i |x_cvx - x_kkt| / C = {x_abs:.3e} "
+            f"(tol {xtol:.0e}), relative welfare difference {w_rel:.3e} and signed gap "
+            f"{w_gap:.3e} (tol {wtol:.0e}), n={len(vals)}, C={capacity:g}, "
+            f"solver={cvx.method}"
+        )
+    return out
+
+
+# -- CLI demo ------------------------------------------------------------------
+
+
+def random_instance(rng: np.random.Generator, n: int) -> tuple[list[Valuation], float]:
+    """A random admissible instance: betas in ``(0,1)``, Dirichlet weights, Scout-like ``r_i``.
+
+    Deliberately harsher than anything Phase 5 will run: the weight concentration is low
+    enough that the optimal shares span many orders of magnitude, which is what stresses
+    the conditioning of both solvers.
+    """
+    betas = rng.uniform(0.05, 0.95, size=n)
+    refs = rng.choice([4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 48.0], size=n)
+    a = rng.dirichlet(np.full(n, 0.5))
+    a = np.clip(a, 1e-6, None)
+    vals = [Valuation(a=float(ai), beta=float(b), r_ref=float(r), label=f"u{i}")
+            for i, (ai, b, r) in enumerate(zip(a, betas, refs))]
+    return vals, float(rng.uniform(1.0, 500.0))
+
+
+def _report(vals: Sequence[Valuation], sol: CentralSolution,
+            check: dict[str, float | str | bool]) -> list[str]:
+    res = kkt_residuals(vals, sol.x, sol.lam, sol.capacity)
+    lines = [
+        f"Centralized optimum (P) for n = {sol.n} users at C = {sol.capacity:g}",
+        f"  lambda* = {sol.lam:.6e}   W(x_OPT) = {sol.welfare:.6f}",
+        "",
+        f"  {'user':<36} {'a_i':>9} {'beta_i':>8} {'r_i':>6} {'x_OPT_i':>12} "
+        f"{'share':>7} {'v_i(x_i)':>10}",
+    ]
+    for v, xi in zip(vals, sol.x):
+        lines.append(
+            f"  {v.label:<36} {v.a:9.4f} {v.beta:8.4f} {v.r_ref:6.1f} {xi:12.6f} "
+            f"{xi / sol.capacity:7.4f} {float(v.v(xi)):10.6f}"
+        )
+    lines += [
+        "",
+        "  KKT residuals (relative):",
+        f"    stationarity  max_i |v_i'(x_i) - lambda*| / lambda*  = "
+        f"{res['stationarity_rel']:.3e}",
+        f"    capacity      |sum_i x_i - C| / C                    = "
+        f"{res['capacity_rel']:.3e}",
+        f"    min_i x_i = {res['min_x']:.6g} > 0 (interior, as v_i'(0+) = +inf implies)",
+        "",
+        f"  CVXPY cross-check ({check['solver']}):",
+        f"    max_i |x_cvx - x_kkt| / C     = {check['x_abs_diff_over_c']:.3e} "
+        f"(tol {CROSS_CHECK_XTOL:.0e})",
+        f"    |W_cvx - W_kkt| / W_kkt       = {check['welfare_rel_diff']:.3e} "
+        f"(tol {CROSS_CHECK_WTOL:.0e})",
+        f"    (W_kkt - W_cvx) / W_kkt       = {check['welfare_gap_kkt_minus_cvxpy']:+.3e} "
+        f"(>= 0 up to solver noise: the KKT point is optimal)",
+        f"    |lam_cvx - lam_kkt| / lam_kkt = {check['lambda_rel_diff']:.3e}",
+        f"    max_i |x_cvx - x_kkt| / x_kkt = {check['x_rel_diff']:.3e} "
+        f"(diagnostic only -- see CROSS_CHECK_XTOL)",
+    ]
+    return lines
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Phase 3 demo: solve (P) two ways.")
+    ap.add_argument("--vm-type", default=None,
+                    help="instance type for the demo users (default: Phase 2 default)")
+    ap.add_argument("--capacity", type=float, default=None,
+                    help="shared capacity C (default: n * median r_i)")
+    ap.add_argument("--random-instances", type=int, default=200,
+                    help="how many random instances to cross-check (default: 200)")
+    ap.add_argument("--seed", type=int, default=20261130)
+    ap.add_argument("--solver", default=None, help="CVXPY solver name")
+    ap.add_argument("--no-write", action="store_true", help="print report only")
+    args = ap.parse_args()
+
+    from src.scout_data import DEFAULT_VM_TYPE, fit_all
+    from src.valuations import from_fits
+
+    vm = args.vm_type or DEFAULT_VM_TYPE
+    fits = [f for f in fit_all(vm_type=vm) if f.admissible]
+    vals = from_fits(fits)  # equal weights a_i = 1/n
+    capacity = args.capacity or float(len(vals) * np.median([v.r_ref for v in vals]))
+
+    sol = solve_central(vals, capacity)
+    check = cross_check(vals, capacity, solver=args.solver)
+    lines = [f"Phase 3 -- centralized optimum, {vm} workloads, equal weights", ""]
+    lines += _report(vals, sol, check)
+
+    rng = np.random.default_rng(args.seed)
+    keys = ["x_abs_diff_over_c", "x_rel_diff", "welfare_rel_diff", "lambda_rel_diff",
+            "kkt_stationarity_rel", "kkt_capacity_rel"]
+    worst = {k: 0.0 for k in keys}
+    worst_gap = 0.0  # most negative (W_kkt - W_cvx)/W_kkt seen
+    smallest_x = np.inf
+    for _ in range(args.random_instances):
+        n = int(rng.integers(2, 13))
+        rvals, rcap = random_instance(rng, n)
+        c = cross_check(rvals, rcap, solver=args.solver)
+        smallest_x = min(smallest_x, float(solve_central(rvals, rcap).x.min() / rcap))
+        for k in keys:
+            worst[k] = max(worst[k], float(c[k]))
+        worst_gap = min(worst_gap, float(c["welfare_gap_kkt_minus_cvxpy"]))
+    lines += [
+        "",
+        f"Random-instance cross-check: {args.random_instances} instances, "
+        f"n in [2, 12], C in [1, 500], seed {args.seed}",
+        f"  worst max_i |x_cvx - x_kkt| / C       = "
+        f"{worst['x_abs_diff_over_c']:.3e} (tol {CROSS_CHECK_XTOL:.0e})",
+        f"  worst |W_cvx - W_kkt| / W_kkt         = {worst['welfare_rel_diff']:.3e} "
+        f"(tol {CROSS_CHECK_WTOL:.0e})",
+        f"  most negative (W_kkt - W_cvx) / W_kkt = {worst_gap:+.3e} "
+        f"(tol -{CROSS_CHECK_WTOL:.0e}: CVXPY never beat the KKT point)",
+        f"  worst |lam_cvx - lam_kkt| / lam_kkt   = {worst['lambda_rel_diff']:.3e}",
+        f"  worst KKT stationarity residual       = "
+        f"{worst['kkt_stationarity_rel']:.3e}",
+        f"  worst KKT capacity residual           = {worst['kkt_capacity_rel']:.3e}",
+        f"  worst max_i |x_cvx - x_kkt| / x_kkt   = {worst['x_rel_diff']:.3e} "
+        f"(diagnostic only)",
+        f"    -- driven by the smallest coordinate in the sweep, x_i / C = "
+        f"{smallest_x:.2e}: a share that small is invisible to W and to the",
+        "       efficiency loss, and no conic solver resolves it to small relative "
+        "error. Hence the |.|/C metric above.",
+        "  all instances agreed within tolerance (cross_check raises otherwise)",
+    ]
+
+    text = "\n".join(lines)
+    print(text)
+    if not args.no_write:
+        RESULTS.mkdir(exist_ok=True)
+        path = RESULTS / "central_check.txt"
+        path.write_text(text + "\n")
+        print(f"\nWrote results/{path.name}")
+
+
+if __name__ == "__main__":
+    main()
