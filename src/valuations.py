@@ -99,6 +99,33 @@ class Valuation:
         out = np.exp(log_x)
         return out if out.ndim else float(out)
 
+    # -- the same two maps in log coordinates ---------------------------------
+
+    def log_v_prime(self, log_x: np.ndarray | float) -> np.ndarray | float:
+        """``log v'(x)`` as a function of ``log x``.
+
+        Affine, with slope ``beta - 1 < 0`` -- which is the one-line reason ``v'`` is a
+        strictly decreasing bijection of ``(0, inf)`` onto itself. Phases 3 and 4 do all
+        their root-finding in these coordinates: every quantity in the model is a power of
+        something, so logs are where nothing overflows and the residuals are well scaled.
+        """
+        log_x = np.asarray(log_x, dtype=float)
+        out = (np.log(self.a) + np.log(self.beta) - self.beta * np.log(self.r_ref)
+               + (self.beta - 1.0) * log_x)
+        return out if out.ndim else float(out)
+
+    def log_v_prime_inverse(self, log_m: np.ndarray | float) -> np.ndarray | float:
+        """``log v'^{-1}(m)`` as a function of ``log m`` -- the inverse of :meth:`log_v_prime`.
+
+        Same map as :meth:`v_prime_inverse`, but it cannot overflow: ``v'^{-1}(m)`` itself
+        is astronomically large for tiny ``m`` and astronomically small for huge ``m``,
+        and both are ordinary finite numbers here.
+        """
+        log_m = np.asarray(log_m, dtype=float)
+        out = (np.log(self.a) + np.log(self.beta) - self.beta * np.log(self.r_ref) - log_m
+               ) / (1.0 - self.beta)
+        return out if out.ndim else float(out)
+
     # -- helpers ---------------------------------------------------------------
 
     def with_weight(self, a: float) -> "Valuation":

@@ -138,13 +138,7 @@ def log_allocation_at(vals: Sequence[Valuation], log_lam: float) -> np.ndarray:
     orders of magnitude as ``lambda`` sweeps, but ``log x_i`` is affine in ``log lambda``
     with slope ``-1/(1 - beta_i) < 0``, which is also why ``S`` is strictly decreasing.
     """
-    return np.array(
-        [
-            (np.log(v.a) + np.log(v.beta) - log_lam - v.beta * np.log(v.r_ref))
-            / (1.0 - v.beta)
-            for v in vals
-        ]
-    )
+    return np.array([float(v.log_v_prime_inverse(log_lam)) for v in vals])
 
 
 def allocation_at(vals: Sequence[Valuation], lam: float) -> np.ndarray:

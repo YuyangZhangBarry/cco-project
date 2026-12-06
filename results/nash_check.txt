@@ -1,0 +1,58 @@
+Phase 4 -- proportional-bidding equilibrium, r4.large workloads, equal weights
+
+Nash equilibrium for n = 11 users at C = 44
+  p*      = 1.454334e-02   B = sum_i b_i = 0.639907   W(x_NE)  = 1.061822
+  lambda* = 1.698893e-02   (Phase 3)                  W(x_OPT) = 1.065815
+  p* / lambda* = 0.8560  -- the equilibrium price is not the social marginal value of capacity
+  efficiency loss L = 1 - W(x_NE)/W(x_OPT) = 0.003747 (0.375%, against the 25% benchmark)
+
+  user                                       a_i   beta_i       x_NE_i   share         b_i      x_OPT_i   share
+  r4.large:join/spark/bigdata             0.0909   0.6657     3.510413  0.0798    0.051053     2.827854  0.0643
+  r4.large:join/spark/huge                0.0909   0.4238     1.818461  0.0413    0.026447     1.494039  0.0340
+  r4.large:lr/spark/bigdata               0.0909   0.0661     0.339276  0.0077    0.004934     0.289648  0.0066
+  r4.large:pagerank/hadoop/bigdata        0.0909   0.7413     4.606685  0.1047    0.066997     3.873585  0.0880
+  r4.large:pagerank/hadoop/huge           0.0909   0.6078     2.940725  0.0668    0.042768     2.360164  0.0536
+  r4.large:pagerank/spark/bigdata         0.0909   0.7591     4.950810  0.1125    0.072001     4.262632  0.0969
+  r4.large:pagerank/spark/huge            0.0909   0.4915     2.156427  0.0490    0.031362     1.753532  0.0399
+  r4.large:terasort/hadoop/bigdata        0.0909   0.7794     1.909006  0.0434    0.027763     1.153945  0.0262
+  r4.large:terasort/hadoop/huge           0.0909   0.8557     7.778997  0.1768    0.113133    10.200882  0.2318
+  r4.large:wordcount/hadoop/bigdata       0.0909   0.8464     7.422813  0.1687    0.107953     8.985325  0.2042
+  r4.large:wordcount/hadoop/huge          0.0909   0.8217     6.566388  0.1492    0.095497     6.798396  0.1545
+
+  Equilibrium residuals:
+    FOC          max_i |v_i'(x_i)(C/B)(1 - x_i/C) - 1|  = 8.882e-16 (direct arithmetic: 1.110e-15)
+    capacity     |sum_i x_i - C| / C                    = 4.845e-16
+    share rule   max_i |C b_i / B - x_i| / C            = 8.074e-17
+    min_i x_i = 0.339276 > 0 and min_i b_i = 0.00493421 > 0 (no user sits out, as v_i'(0+) = +inf implies)
+
+  Unilateral deviations (payoff scale 0.0702429):
+    best gain from the exact best response     = +5.551e-17
+    best gain over a +/-4-decade grid of b_i   = +5.551e-17
+
+  Cross-check against 6 starts x 2 independent solvers:
+    worst max_i |x_alt - x_ne| / C     = 1.982e-14 (tol 1e-11)
+    worst |p_alt - p*| / p*            = 1.074e-15 (tol 1e-10)
+    worst FOC residual at those points = 3.997e-14
+    best-response rounds to converge   = 59
+    worst max_i |x_alt - x_ne| / x_ne  = 1.285e-13 (diagnostic only -- see CROSS_CHECK_XTOL)
+
+Random-instance sweep: 200 instances, n in [2, 12], C in [1, 500], 5 random starts each, seed 20261204
+  worst max_i |x_alt - x_ne| / C        = 4.166e-14 (tol 1e-11)
+  worst |p_alt - p*| / p*               = 1.427e-13 (tol 1e-10)
+  worst FOC residual, nested root-find  = 9.326e-15
+  worst FOC residual, other two solvers = 2.269e-13
+  worst capacity residual               = 1.468e-15
+  best unilateral deviation gain found  = +5.329e-15 (relative to the payoff scale: +1.388e-15)
+  worst max_i |x_alt - x_ne| / x_ne     = 5.730e-13 (diagnostic only)
+    -- driven by the smallest equilibrium share seen, x_i / C = 7.22e-57; a share that small is invisible to W and to L.
+  every start of every solver landed on the same profile (cross_check_nash raises otherwise)
+
+  Best-response dynamics:
+    most sweeps needed, damped (gamma = 0.5) = 62
+    instances where the UNDAMPED dynamics diverged  = 3 / 200, at n in [2]
+    That is a property of the dynamics, not of the game: the equilibrium is
+    unique and all three solvers found it on every one of these instances.
+
+  Efficiency loss over the same instances (a preview; Phase 5 does the sweeps):
+    L in [0.000409, 0.137899], median 0.040614
+    all 200 losses lie in [0, 0.25]: True
