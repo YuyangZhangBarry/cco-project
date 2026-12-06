@@ -85,6 +85,55 @@ CVXPY_SOLVER_OPTS: dict[str, float | int] = {
     "tol_gap_abs": 1e-12, "tol_gap_rel": 1e-12, "tol_feas": 1e-12, "max_iter": 1000,
 }
 
+#: Fallback for the rare instance Clarabel cannot solve *at all*, and the tolerance each
+#: solver's answer is judged at: ``(name, options, xtol, wtol)``.
+#:
+#: Phase 5's sweeps turned such an instance up: on a ``c4.2xlarge`` workload set with
+#: weights spanning ``1.8e-5`` to ``0.65``, Clarabel raises ``SolverError`` instead of
+#: returning a point (1 of 54 sampled cross-checks in that sweep). SCS solves it.
+#:
+#: **The fallback is a weaker cross-check, and is labelled as one.** SCS is a first-order
+#: method: even at ``eps = 1e-10`` it lands, over 60 of the deliberately harsh instances
+#: :func:`random_instance` generates, within ``2.3e-03 C`` on the allocation and
+#: ``4.9e-06`` relatively on ``W``, against Clarabel's ``1.3e-05 C`` and ``2.4e-10``. So
+#: the SCS tolerances below are ~4x those measured worst cases, two to four orders of
+#: magnitude looser than Clarabel's -- enough to rule out a gross error in the KKT
+#: derivation, not enough to corroborate it to the precision Clarabel does. That is an
+#: honest statement of what the fallback buys, and it is only ever consulted on the
+#: instances the primary solver drops; :func:`cross_check` reports which solver answered
+#: and at which tolerance on every row.
+#:
+#: One tightened SCS solve costs ~0.7s against ~10ms for Clarabel, which is affordable
+#: only because of how rarely it runs.
+CVXPY_SOLVER_CHAIN: tuple[tuple[str, dict[str, float | int], float, float], ...] = (
+    (CVXPY_SOLVER, CVXPY_SOLVER_OPTS, 1e-4, 1e-8),
+    ("SCS", {"eps_abs": 1e-10, "eps_rel": 1e-10, "max_iters": 200_000}, 1e-2, 1e-4),
+)
+
+
+def solver_tolerances(method: str) -> tuple[float, float]:
+    """``(xtol, wtol)`` for the solver named in a :attr:`CentralSolution.method` string.
+
+    Falls back to the primary solver's (tightest) pair for an unrecognized name, so a
+    solver nobody calibrated is held to the strict standard rather than excused by
+    default.
+    """
+    for name, _opts, xtol, wtol in CVXPY_SOLVER_CHAIN:
+        if name in method:
+            return xtol, wtol
+    return CVXPY_SOLVER_CHAIN[0][2], CVXPY_SOLVER_CHAIN[0][3]
+
+
+class CrossCheckUnavailable(RuntimeError):
+    """No conic solver in :data:`CVXPY_SOLVER_CHAIN` could solve the instance.
+
+    Not a verification failure: the KKT point stands on its own stationarity and capacity
+    residuals (~1e-15), and this says only that the *corroboration* could not be obtained
+    here. Callers are expected to record it -- :mod:`src.verify` marks the check as
+    unavailable on that instance and counts it -- rather than to treat it either as a pass
+    or as a disagreement.
+    """
+
 #: Tolerances for :func:`cross_check`, set from the worst case over the same 200-instance
 #: sweep (``1.3e-5 C`` on the allocation, ``2.4e-10`` on ``W``): a factor of ~8 of margin
 #: on the allocation and ~40 on ``W``. The KKT solution is exact to ~1e-15; an
@@ -230,10 +279,9 @@ def kkt_residuals(vals: Sequence[Valuation], x: Sequence[float], lam: float,
 # -- the CVXPY cross-check -----------------------------------------------------
 
 
-def solve_central_cvxpy(vals: Sequence[Valuation], capacity: float,
-                        solver: str | None = None,
-                        solver_opts: dict | None = None) -> CentralSolution:
-    """Re-solve (P) with CVXPY as an independent check of :func:`solve_central`.
+def _solve_central_cvxpy_once(vals: Sequence[Valuation], capacity: float, solver: str,
+                              opts: dict) -> CentralSolution:
+    """One CVXPY solve of (P) with one named solver. Raises if it does not return a point.
 
     ``v_i(x) = a_i r_i**(-beta_i) * x**beta_i`` is ``cp.power(x, beta_i)`` with
     ``beta_i in (0,1)``, which CVXPY knows to be concave, so the program is DCP without
@@ -245,17 +293,12 @@ def solve_central_cvxpy(vals: Sequence[Valuation], capacity: float,
     import cvxpy as cp  # imported lazily: the KKT path must not depend on a solver
 
     _check_instance(vals, capacity)
-    n = len(vals)
-    x = cp.Variable(n, nonneg=True)
+    x = cp.Variable(len(vals), nonneg=True)
     terms = [
         v.a * v.r_ref ** (-v.beta) * cp.power(x[i], v.beta, approx=False)
         for i, v in enumerate(vals)
     ]
     prob = cp.Problem(cp.Maximize(cp.sum(cp.hstack(terms))), [cp.sum(x) <= capacity])
-    solver = solver or CVXPY_SOLVER
-    opts = dict(CVXPY_SOLVER_OPTS) if solver == CVXPY_SOLVER else {}
-    if solver_opts:
-        opts.update(solver_opts)
     with warnings.catch_warnings():
         # Asking for 1e-12 provokes "Solution may be inaccurate" on a minority of
         # instances. That is the expected cost of the tighter request and not a problem
@@ -276,8 +319,46 @@ def solve_central_cvxpy(vals: Sequence[Valuation], capacity: float,
     )
 
 
+def solve_central_cvxpy(vals: Sequence[Valuation], capacity: float,
+                        solver: str | None = None,
+                        solver_opts: dict | None = None) -> CentralSolution:
+    """Re-solve (P) with CVXPY as an independent check of :func:`solve_central`.
+
+    With ``solver=None`` the solvers of :data:`CVXPY_SOLVER_CHAIN` are tried in order and
+    the first point returned is used; with ``solver`` named, only that one is tried. If
+    nothing returns a point, :class:`CrossCheckUnavailable` is raised with every solver's
+    complaint attached -- the corroboration is then unavailable for this instance, which
+    is a fact to be recorded and not an error to be swallowed.
+    """
+    _check_instance(vals, capacity)
+    chain = (
+        CVXPY_SOLVER_CHAIN if solver is None
+        else ((solver,
+               dict(CVXPY_SOLVER_OPTS) if solver == CVXPY_SOLVER else
+               next((o for n, o, _x, _w in CVXPY_SOLVER_CHAIN if n == solver), {}),
+               0.0, 0.0),)
+    )
+
+    problems: list[str] = []
+    for name, defaults, _xtol, _wtol in chain:
+        opts = dict(defaults)
+        if solver_opts:
+            opts.update(solver_opts)
+        try:
+            return _solve_central_cvxpy_once(vals, capacity, name, opts)
+        except Exception as exc:  # SolverError, or a status that is not a solution
+            problems.append(f"{name}: {type(exc).__name__}: {exc}")
+    raise CrossCheckUnavailable(
+        "no conic solver returned a point for this instance (n="
+        f"{len(vals)}, C={capacity:g}, a in [{min(v.a for v in vals):.3e}, "
+        f"{max(v.a for v in vals):.3e}], beta in [{min(v.beta for v in vals):.4f}, "
+        f"{max(v.beta for v in vals):.4f}]); the KKT solution is unaffected. "
+        + " | ".join(problems)
+    )
+
+
 def cross_check(vals: Sequence[Valuation], capacity: float, solver: str | None = None,
-                xtol: float = CROSS_CHECK_XTOL, wtol: float = CROSS_CHECK_WTOL,
+                xtol: float | None = None, wtol: float | None = None,
                 raise_on_fail: bool = True) -> dict[str, float | str | bool]:
     """Solve (P) both ways and compare. Raises on disagreement unless told not to.
 
@@ -285,9 +366,20 @@ def cross_check(vals: Sequence[Valuation], capacity: float, solver: str | None =
     the one-sided check ``W(x_KKT) >= W(x_CVXPY)`` -- the KKT point claims to be optimal,
     so a solver point beating it by more than ``wtol`` would be decisive evidence of a
     bug in the derivation rather than solver noise.
+
+    With ``xtol``/``wtol`` left unset, the tolerances are those of the solver that
+    actually produced the point (:func:`solver_tolerances`), and the returned dict names
+    both the solver and the pair used. That matters because the fallback solver is
+    materially less accurate than the primary one, and holding its answer to the primary's
+    tolerance would turn a successful corroboration into a false alarm -- while holding
+    the primary's answer to the fallback's would waste four orders of magnitude of
+    evidence. Raises :class:`CrossCheckUnavailable` if no solver returns a point.
     """
     kkt = solve_central(vals, capacity)
     cvx = solve_central_cvxpy(vals, capacity, solver=solver)
+    default_xtol, default_wtol = solver_tolerances(cvx.method)
+    xtol = default_xtol if xtol is None else xtol
+    wtol = default_wtol if wtol is None else wtol
 
     x_abs = float(np.max(np.abs(cvx.x - kkt.x)) / capacity)
     x_rel = float(np.max(np.abs(cvx.x - kkt.x) / kkt.x))
@@ -308,6 +400,8 @@ def cross_check(vals: Sequence[Valuation], capacity: float, solver: str | None =
             "stationarity_rel"
         ],
         "solver": cvx.method,
+        "xtol": float(xtol),
+        "wtol": float(wtol),
         "agrees": agrees,
     }
     if raise_on_fail and not agrees:

@@ -17,8 +17,8 @@ Centralized optimum (P) for n = 11 users at C = 44
   r4.large:wordcount/hadoop/huge          0.0909   0.8217    4.0     6.798396  0.1545   0.140565
 
   KKT residuals (relative):
-    stationarity  max_i |v_i'(x_i) - lambda*| / lambda*  = 2.042e-16
-    capacity      |sum_i x_i - C| / C                    = 1.615e-15
+    stationarity  max_i |v_i'(x_i) - lambda*| / lambda*  = 6.127e-16
+    capacity      |sum_i x_i - C| / C                    = 1.453e-15
     min_i x_i = 0.289648 > 0 (interior, as v_i'(0+) = +inf implies)
 
   CVXPY cross-check (cvxpy:CLARABEL:optimal):
@@ -33,8 +33,8 @@ Random-instance cross-check: 200 instances, n in [2, 12], C in [1, 500], seed 20
   worst |W_cvx - W_kkt| / W_kkt         = 2.439e-10 (tol 1e-08)
   most negative (W_kkt - W_cvx) / W_kkt = +0.000e+00 (tol -1e-08: CVXPY never beat the KKT point)
   worst |lam_cvx - lam_kkt| / lam_kkt   = 2.974e-06
-  worst KKT stationarity residual       = 2.132e-15
-  worst KKT capacity residual           = 8.751e-15
+  worst KKT stationarity residual       = 3.316e-15
+  worst KKT capacity residual           = 9.984e-15
   worst max_i |x_cvx - x_kkt| / x_kkt   = 3.835e+35 (diagnostic only)
     -- driven by the smallest coordinate in the sweep, x_i / C = 4.12e-49: a share that small is invisible to W and to the
        efficiency loss, and no conic solver resolves it to small relative error. Hence the |.|/C metric above.

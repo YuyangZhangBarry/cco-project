@@ -1,0 +1,125 @@
+Phase 5 -- experiments on r4.large: 11 admissible workload profiles, baseline C = 44 (= n x median r_i, so the equal split is 4 nodes/user)
+  seed 20261206
+  observed node counts: [4, 6, 8, 10, 12, 16, 24, 32, 40, 48]
+
+  baseline                        20 instances      1.2s  max L = 0.015607  full-verified 20  failures 0
+  symmetric                       44 instances      0.9s  max L = 0.000000  full-verified 44  failures 0
+      step 20 sanity: max |L| over 44 symmetric instances = 1.998e-15 (expected 0)
+  simplex_n2                   10945 instances     22.7s  max L = 0.130731  full-verified 219  failures 0
+      refine simplex_n2: L 0.130731 -> 0.130734 (28 evals, n_eff 2/2)
+  simplex_n3                   17325 instances     48.7s  max L = 0.149117  full-verified 346  failures 0
+      refine simplex_n3: L 0.149117 -> 0.149144 (62 evals, n_eff 3/3)
+  simplex_n3_fine               2162 instances      6.1s  max L = 0.149117  full-verified 43  failures 0
+      fine heatmap triples: max-loss 'terasort/hadoop/huge;wordcount/hadoop/bigdata;wordcount/hadoop/huge', typical 'lr/spark/bigdata;terasort/hadoop/bigdata;wordcount/hadoop/huge'
+  dirichlet                     4000 instances     29.3s  max L = 0.150590  full-verified 80  failures 0
+      refine dirichlet[all]: L 0.146422 -> 0.158215 (1871 evals, n_eff 6/11, hit weight cap)
+      refine dirichlet[strong_beta]: L 0.150590 -> 0.157212 (2317 evals, n_eff 7/10, hit weight cap)
+  vm_type                       2700 instances     20.5s  max L = 0.151926  full-verified 54  failures 0
+      refine vm_type[c4.2xlarge]: L 0.138414 -> 0.152727 (1070 evals, n_eff 3/10)
+      refine vm_type[c4.large]: L 0.148136 -> 0.153887 (3000 evals, n_eff 7/11)
+      refine vm_type[c4.xlarge]: L 0.135347 -> 0.151102 (1530 evals, n_eff 8/12)
+      refine vm_type[m4.2xlarge]: L 0.145979 -> 0.167165 (1727 evals, n_eff 9/9)
+      refine vm_type[m4.large]: L 0.151926 -> 0.177774 (2895 evals, n_eff 6/12, hit weight cap)
+      refine vm_type[m4.xlarge]: L 0.137803 -> 0.151606 (1519 evals, n_eff 5/11, hit weight cap)
+      refine vm_type[r4.2xlarge]: L 0.130480 -> 0.131719 (1157 evals, n_eff 4/9, hit weight cap)
+      refine vm_type[r4.large]: L 0.141759 -> 0.152487 (1287 evals, n_eff 6/11, hit weight cap)
+      refine vm_type[r4.xlarge]: L 0.151431 -> 0.166615 (1521 evals, n_eff 6/10, hit weight cap)
+  n_users                       8600 instances     39.4s  max L = 0.153209  full-verified 172  failures 0
+      refine n_users[2]: L 0.130416 -> 0.130734 (28 evals, n_eff 2/2)
+      refine n_users[3]: L 0.138277 -> 0.139848 (80 evals, n_eff 3/3)
+      refine n_users[4]: L 0.140744 -> 0.142855 (113 evals, n_eff 4/4)
+      refine n_users[5]: L 0.146694 -> 0.148236 (486 evals, n_eff 3/5, hit weight cap)
+      refine n_users[6]: L 0.141099 -> 0.150204 (800 evals, n_eff 4/6)
+      refine n_users[7]: L 0.142340 -> 0.148609 (1002 evals, n_eff 5/7, hit weight cap)
+      refine n_users[8]: L 0.153209 -> 0.156941 (2290 evals, n_eff 7/8, hit weight cap)
+      refine n_users[9]: L 0.144582 -> 0.149069 (2115 evals, n_eff 5/9, hit weight cap)
+      refine n_users[10]: L 0.141271 -> 0.148802 (1195 evals, n_eff 4/10, hit weight cap)
+      refine n_users[11]: L 0.121705 -> 0.152487 (1387 evals, n_eff 9/11)
+  capacity                       144 instances      7.7s  max L = 0.158215  full-verified 144  failures 0
+      L vs C at equal_weights: [0.003747, 0.015607] over C in [44, 528]  (spread 1.19e-02)
+      L vs C at max_loss_all: [0.156171, 0.158215] over C in [44, 528]  (spread 2.04e-03)
+      L vs C at max_loss_strong_beta: [0.155424, 0.157212] over C in [40, 480]  (spread 1.79e-03)
+      extrapolation-free rows among the weight sweeps: 0
+  extrapolation_search         17876 instances     81.4s  max L = 0.148525  full-verified 358  failures 0
+      search: 8444 / 17876 instances kept every share inside the observed ranges, max L = 0.066764
+      refine extrapolation_search[2]: L 0.066764 -> 0.068756 (80 evals, n_eff 2/2, inside observed ranges)
+      refine extrapolation_search[3]: L 0.040217 -> 0.043246 (260 evals, n_eff 3/3, inside observed ranges)
+      refine extrapolation_search[4]: L 0.038254 -> 0.046941 (512 evals, n_eff 4/4, inside observed ranges)
+      refine extrapolation_search[5]: L 0.024586 -> 0.034809 (562 evals, n_eff 5/5, inside observed ranges)
+      refine extrapolation_search[6]: L 0.015741 -> 0.023469 (1313 evals, n_eff 6/6, inside observed ranges)
+      refine extrapolation_search[7]: L 0.015433 -> 0.016838 (1417 evals, n_eff 7/7, inside observed ranges)
+      refine extrapolation_search[8]: L 0.008145 -> 0.011354 (1068 evals, n_eff 8/8, inside observed ranges)
+      refine extrapolation_search[9]: L 0.008855 -> 0.011392 (2700 evals, n_eff 9/9, inside observed ranges)
+      refine extrapolation_search[10]: L 0.006118 -> 0.008149 (1410 evals, n_eff 10/10, inside observed ranges)
+      refine extrapolation_search[11]: L 0.004233 -> 0.006486 (2426 evals, n_eff 11/11, inside observed ranges)
+
+== Summary: largest loss found per sweep, against the 25% benchmark ==
+                       sweep  instances    max_loss  max_loss_pct  median_loss  max_loss_over_benchmark  verification_failures  argmax_n  argmax_coverage_both
+                    baseline         20   0.0156066       1.56066   0.00951785                0.0624264                      0        11              0.545455
+                   symmetric         44 6.66134e-16   6.66134e-14 -1.11022e-16              2.66454e-15                      0         5                     0
+                  simplex_n2      10945    0.130731       13.0731    0.0497918                 0.522922                      0         2                   0.5
+                  simplex_n3      17325    0.149117       14.9117    0.0557191                 0.596468                      0         3              0.333333
+             simplex_n3_fine       2162    0.149117       14.9117    0.0748603                 0.596468                      0         3              0.333333
+                   dirichlet       4000     0.15059        15.059    0.0362663                 0.602358                      0        10                   0.1
+                     vm_type       2700    0.151926       15.1926    0.0539926                 0.607703                      0        12             0.0833333
+                     n_users       8600    0.153209       15.3209    0.0554604                 0.612834                      0         8                 0.125
+                    capacity        144    0.158215       15.8215     0.156487                 0.632859                      0        11             0.0909091
+        extrapolation_search      17876    0.148525       14.8525    0.0115855                 0.594099                      0         8                     0
+           dirichlet:refined          2    0.158215       15.8215     0.157713                 0.632859                      0        11             0.0909091
+extrapolation_search:refined         10   0.0687561       6.87561    0.0201535                 0.275025                      0         2                     1
+             n_users:refined         10    0.156941       15.6941     0.148706                 0.627764                      0         8                 0.125
+          simplex_n2:refined          1    0.130734       13.0734     0.130734                 0.522936                      0         2                   0.5
+          simplex_n3:refined          1    0.149144       14.9144     0.149144                 0.596574                      0         3              0.333333
+             vm_type:refined          9    0.177774       17.7774     0.152727                 0.711098                      0        12             0.0833333
+
+  instances evaluated           63849
+  verification failures         0
+  all losses within [0, 0.25]  True
+
+== Headline: efficiency loss against the 25% Johari-Tsitsiklis benchmark ==
+  baseline_equal_weights     L = 0.003747 =   0.37%  ( 1.5% of the benchmark)  over 1 instance(s)
+                             equal weights on the default instance type at the baseline capacity
+                             n = 11, C = 44 (4 nodes/user), r4.large, sweep baseline [all:equal_weights]
+                             coverage: OPT 0.36, NE 0.45  (relies on extrapolation)
+                             betas   0.665687;0.423830;0.066144;0.741329;0.607796;0.759055;0.491458;0.779354;0.855663;0.846434;0.821669
+                             weights 0.0909090909;0.0909090909;0.0909090909;0.0909090909;0.0909090909;0.0909090909;0.0909090909;0.0909090909;0.0909090909;0.0909090909;0.0909090909
+  largest_default_vm         L = 0.158215 =  15.82%  (63.3% of the benchmark)  over 61441 instance(s)
+                             largest loss found on the default instance type, any n, C, and weights
+                             n = 11, C = 44 (4 nodes/user), r4.large, sweep capacity [max_loss_all]
+                             coverage: OPT 0.09, NE 0.18  (relies on extrapolation)
+                             betas   0.665687;0.423830;0.066144;0.741329;0.607796;0.759055;0.491458;0.779354;0.855663;0.846434;0.821669
+                             weights 2.59935443e-10;3.5339898e-10;3.07896757e-13;0.104196503;3.60996884e-21;0.109000544;2.41961827e-16;0.154909757;0.396556476;0.118052931;0.117283789
+  largest_overall            L = 0.177774 =  17.78%  (71.1% of the benchmark)  over 63849 instance(s)
+                             largest loss found over every tested instance, all nine instance types
+                             n = 12, C = 48 (4 nodes/user), m4.large, sweep vm_type:refined [m4.large]
+                             coverage: OPT 0.08, NE 0.17  (relies on extrapolation)
+                             betas   0.561572;0.313043;0.338205;0.128378;0.742617;0.600828;0.827239;0.566595;0.809243;0.939838;0.815216;0.873609
+                             weights 5.00222998e-12;1.8783764e-10;5.03745663e-12;6.94706891e-23;2.13674259e-16;5.7060117e-06;0.191872863;6.94706891e-23;0.188790927;0.345704892;0.136476886;0.137148725
+  largest_no_extrapolation   L = 0.068756 =   6.88%  (27.5% of the benchmark)  over 8468 instance(s)
+                             largest loss found with every share of both allocations inside its own observed node-count range
+                             n = 2, C = 51.5794 (25.7897 nodes/user), r4.large, sweep extrapolation_search:refined [n=2]
+                             coverage: OPT 1.00, NE 1.00  (no extrapolation)
+                             betas   0.423830;0.846434
+                             weights 0.577240011;0.422759989
+
+  Every number above is the largest loss among the TESTED instances -- a search
+  over a finite set of weight vectors, workload subsets, capacities and instance
+  types, not a proof of a worst case. The 25% is the proved bound, and every one
+  of the 63849 instances was checked against it.
+
+  wrote results/exp_baseline.csv (20 rows, 15 KB)
+  wrote results/exp_symmetric.csv (44 rows, 22 KB)
+  wrote results/exp_sweep_n2.csv.gz (10945 rows, 954 KB, gzipped)
+  wrote results/exp_sweep_n3.csv.gz (17325 rows, 1596 KB, gzipped)
+  wrote results/exp_sweep_n3_fine.csv.gz (2162 rows, 204 KB, gzipped)
+  wrote results/exp_sweep_dirichlet.csv.gz (4000 rows, 609 KB, gzipped)
+  wrote results/exp_sweep_vm_type.csv.gz (2700 rows, 427 KB, gzipped)
+  wrote results/exp_sweep_n_users.csv.gz (8600 rows, 1063 KB, gzipped)
+  wrote results/exp_sweep_capacity.csv (144 rows, 116 KB)
+  wrote results/exp_sweep_extrapolation_search.csv.gz (17876 rows, 2090 KB, gzipped)
+  wrote results/exp_refine.csv (33 rows, 27 KB)
+  wrote results/exp_allocations.csv (51 rows, 12 KB)
+  wrote results/exp_summary.csv (16 rows, 7 KB)
+  wrote results/exp_headline.csv (4 rows, 3 KB)
+
+total wall clock: 501.7s

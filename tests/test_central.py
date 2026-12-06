@@ -19,6 +19,8 @@ import pytest
 from src.central import (
     CROSS_CHECK_WTOL,
     CROSS_CHECK_XTOL,
+    CVXPY_SOLVER,
+    CVXPY_SOLVER_OPTS,
     CentralSolution,
     random_instance,
     allocation_at,
@@ -237,3 +239,109 @@ def test_solution_metadata() -> None:
     sol = solve_central(vals, 12.0)
     assert isinstance(sol, CentralSolution)
     assert sol.n == 2 and sol.method == "kkt" and sol.capacity == 12.0
+
+
+# -- the solver fallback chain (added in Phase 5) ------------------------------
+#
+# Phase 5's sweeps found an instance Clarabel refuses outright. The cross-check is
+# corroboration, not the primary solver, so the right behaviour is to try another solver
+# and -- if none returns a point -- to say so rather than to pass or to fail the instance.
+
+
+def test_the_chain_starts_with_the_primary_solver() -> None:
+    from src.central import CVXPY_SOLVER_CHAIN, solver_tolerances
+
+    name, opts, xtol, wtol = CVXPY_SOLVER_CHAIN[0]
+    assert name == CVXPY_SOLVER
+    assert opts == CVXPY_SOLVER_OPTS
+    assert (xtol, wtol) == (CROSS_CHECK_XTOL, CROSS_CHECK_WTOL)
+    assert len(CVXPY_SOLVER_CHAIN) >= 2, "a chain of one is not a fallback"
+    # Every later entry is a looser standard, and says so.
+    for _n, _o, x, w in CVXPY_SOLVER_CHAIN[1:]:
+        assert x >= xtol and w >= wtol
+    assert solver_tolerances("cvxpy:CLARABEL:optimal") == (xtol, wtol)
+    assert solver_tolerances("cvxpy:SCS:optimal") == CVXPY_SOLVER_CHAIN[1][2:]
+    # An uncalibrated solver is held to the strict standard, not excused.
+    assert solver_tolerances("cvxpy:MYSTERY:optimal") == (xtol, wtol)
+
+
+def test_the_chain_falls_through_a_failing_solver(monkeypatch) -> None:
+    """A solver that cannot express the problem must not end the cross-check.
+
+    OSQP is a QP solver: it cannot take the power cones ``cp.power(x, beta)``
+    canonicalizes to, so putting it first exercises the fallback for real rather than
+    through a stub.
+    """
+    import src.central as central
+
+    vals, capacity = random_instance(np.random.default_rng(5), 4)
+    monkeypatch.setattr(central, "CVXPY_SOLVER_CHAIN",
+                        (("OSQP", {}, 1e-4, 1e-8), *central.CVXPY_SOLVER_CHAIN))
+    sol = central.solve_central_cvxpy(vals, capacity)
+    assert "OSQP" not in sol.method
+    kkt = solve_central(vals, capacity)
+    assert np.max(np.abs(sol.x - kkt.x)) / capacity < CROSS_CHECK_XTOL
+
+
+def test_cross_check_unavailable_when_no_solver_returns_a_point(monkeypatch) -> None:
+    import src.central as central
+
+    vals, capacity = random_instance(np.random.default_rng(5), 4)
+    monkeypatch.setattr(central, "CVXPY_SOLVER_CHAIN", (("OSQP", {}, 1e-4, 1e-8),))
+    with pytest.raises(central.CrossCheckUnavailable, match="the KKT solution is unaffected"):
+        central.solve_central_cvxpy(vals, capacity)
+    # The message must carry enough to find the instance again.
+    try:
+        central.solve_central_cvxpy(vals, capacity)
+    except central.CrossCheckUnavailable as exc:
+        for piece in ("n=4", "C=", "a in", "beta in", "OSQP"):
+            assert piece in str(exc)
+
+
+def test_cross_check_unavailable_is_a_runtime_error() -> None:
+    """Callers that only know about RuntimeError keep working."""
+    from src.central import CrossCheckUnavailable
+
+    assert issubclass(CrossCheckUnavailable, RuntimeError)
+
+
+def test_naming_a_solver_still_tries_only_that_one(monkeypatch) -> None:
+    from src.central import CrossCheckUnavailable, solve_central_cvxpy as solve
+
+    vals, capacity = random_instance(np.random.default_rng(5), 3)
+    with pytest.raises(CrossCheckUnavailable, match="OSQP"):
+        solve(vals, capacity, solver="OSQP")
+    assert "SCS" in solve(vals, capacity, solver="SCS").method
+
+
+def test_the_scs_fallback_clears_its_own_calibrated_tolerance() -> None:
+    """The fallback is judged at *its* accuracy, which is looser and documented as such.
+
+    Holding SCS to Clarabel's `1e-8` welfare tolerance would make a successful
+    corroboration read as a disagreement: measured over the harsh random instances, SCS
+    reaches ~5e-6 relatively on ``W``, not 1e-10.
+    """
+    from src.central import solver_tolerances
+
+    xtol, wtol = solver_tolerances("cvxpy:SCS:optimal")
+    assert xtol > CROSS_CHECK_XTOL and wtol > CROSS_CHECK_WTOL
+    for n in (3, 6, 10):
+        vals, capacity = random_instance(np.random.default_rng(100 + n), n)
+        kkt = solve_central(vals, capacity)
+        scs = solve_central_cvxpy(vals, capacity, solver="SCS")
+        assert np.max(np.abs(scs.x - kkt.x)) / capacity < xtol
+        assert abs(scs.welfare - kkt.welfare) / kkt.welfare < wtol
+        out = cross_check(vals, capacity, solver="SCS", raise_on_fail=False)
+        assert out["agrees"], out
+        assert (out["xtol"], out["wtol"]) == (xtol, wtol)
+
+
+def test_cross_check_reports_which_tolerance_it_used() -> None:
+    vals, capacity = random_instance(np.random.default_rng(42), 5)
+    out = cross_check(vals, capacity)
+    assert CVXPY_SOLVER in str(out["solver"])
+    assert (out["xtol"], out["wtol"]) == (CROSS_CHECK_XTOL, CROSS_CHECK_WTOL)
+    # An explicit tolerance still wins over the per-solver default.
+    strict = cross_check(vals, capacity, xtol=0.0, wtol=0.0, raise_on_fail=False)
+    assert not strict["agrees"]
+    assert (strict["xtol"], strict["wtol"]) == (0.0, 0.0)

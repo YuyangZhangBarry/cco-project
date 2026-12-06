@@ -1,0 +1,37 @@
+Phase 5 -- src.verify selftest
+
+== Step 20: symmetric instances (identical users, equal weights) ==
+   expect x_NE = x_OPT = C/n and L = 0, with p* = v'(C/n)(1 - 1/n)
+   n =  2   |x_OPT - C/n|/C = 0.00e+00   |x_NE - C/n|/C = 0.00e+00   L = +0.00e+00   p* err = 0.00e+00   ok
+   n =  3   |x_OPT - C/n|/C = 5.92e-17   |x_NE - C/n|/C = 5.92e-17   L = +0.00e+00   p* err = 0.00e+00   ok
+   n =  7   |x_OPT - C/n|/C = 2.96e-17   |x_NE - C/n|/C = 5.92e-17   L = +4.44e-16   p* err = 1.94e-16   ok
+   n = 11   |x_OPT - C/n|/C = 7.40e-17   |x_NE - C/n|/C = 1.33e-16   L = +3.33e-16   p* err = 3.60e-16   ok
+
+== The hand-computed instance (beta = 1/2, a = (8/9, 1/9), C = 10) ==
+   closed form: x_NE = (8, 2), x_OPT = (128/13, 2/13), L = 1 - 17/(5 sqrt 13) = 0.057009666417
+   computed  L = 0.057009666417   |dL| = 2.22e-16   |dx_NE|/C = 1.78e-16   |dx_OPT|/C = 1.78e-16   ok
+
+== Capacity homogeneity at a common exponent (C -> tC scales x by t) ==
+   t = 37   |x(tC) - t x(C)|/(tC): OPT 3.84e-16, NE 1.92e-16   |dL| = 7.77e-16   p* err = 3.08e-16   ok
+
+== Full verification of 100 random instances (n in [2, 12], C in [1, 500], seed 20261206) ==
+   instances failing verification: 0 / 100
+   worst residual over all of them:
+     cvxpy_unavailable                  0.000e+00
+     cvxpy_welfare_gap                  1.523e-11
+     cvxpy_welfare_rel_diff             1.523e-11
+     cvxpy_x_abs_diff_over_c            5.957e-06
+     kkt_stationarity_rel               2.264e-15
+     max_deviation_gain_best_response   7.994e-15
+     max_deviation_gain_grid            4.441e-15
+     max_deviation_gain_rel             1.087e-15
+     ne_capacity_rel                    1.555e-15
+     ne_foc_rel                         1.321e-14
+     ne_share_rule_rel                  7.792e-16
+     opt_capacity_rel                   7.614e-15
+     scale_loss_abs_diff                2.820e-14
+     scale_x_abs_diff_over_c            3.198e-14
+   L over the same instances: [0.000072, 0.150912], median 0.045378
+   all inside [0, 0.25]: True
+
+SELFTEST PASSED
