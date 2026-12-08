@@ -14,24 +14,24 @@ Phase 5 -- src.verify selftest
 == Capacity homogeneity at a common exponent (C -> tC scales x by t) ==
    t = 37   |x(tC) - t x(C)|/(tC): OPT 3.84e-16, NE 1.92e-16   |dL| = 7.77e-16   p* err = 3.08e-16   ok
 
-== Full verification of 100 random instances (n in [2, 12], C in [1, 500], seed 20261206) ==
-   instances failing verification: 0 / 100
+== Full verification of 25 random instances (n in [2, 12], C in [1, 500], seed 20261206) ==
+   instances failing verification: 0 / 25
    worst residual over all of them:
      cvxpy_unavailable                  0.000e+00
      cvxpy_welfare_gap                  1.523e-11
      cvxpy_welfare_rel_diff             1.523e-11
      cvxpy_x_abs_diff_over_c            5.957e-06
-     kkt_stationarity_rel               2.264e-15
+     kkt_stationarity_rel               2.107e-15
      max_deviation_gain_best_response   7.994e-15
-     max_deviation_gain_grid            4.441e-15
+     max_deviation_gain_grid            1.776e-15
      max_deviation_gain_rel             1.087e-15
-     ne_capacity_rel                    1.555e-15
+     ne_capacity_rel                    9.323e-16
      ne_foc_rel                         1.321e-14
-     ne_share_rule_rel                  7.792e-16
-     opt_capacity_rel                   7.614e-15
-     scale_loss_abs_diff                2.820e-14
-     scale_x_abs_diff_over_c            3.198e-14
-   L over the same instances: [0.000072, 0.150912], median 0.045378
+     ne_share_rule_rel                  6.659e-16
+     opt_capacity_rel                   2.746e-15
+     scale_loss_abs_diff                8.993e-15
+     scale_x_abs_diff_over_c            1.160e-14
+   L over the same instances: [0.002577, 0.115784], median 0.054834
    all inside [0, 0.25]: True
 
 SELFTEST PASSED

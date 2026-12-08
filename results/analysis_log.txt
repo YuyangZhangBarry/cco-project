@@ -1,0 +1,58 @@
+Phase 6, step 26 -- analysis: why the loss is where it is
+  seed 20261208; synthetic users at r = 4, C = n x 4
+
+  (a) mechanism: demand withholding, v_i'(x_i) = p / (1 - s_i)
+    largest_r4.large: searched weights at the fitted exponents, L = 0.158215 (n_eff 6/11)
+    largest_m4.large: searched weights at the fitted exponents, L = 0.178486 (n_eff 6/12)
+    baseline           n=11  L=0.003747  p/lambda=0.8560  threshold=0.1440  gainers 8/11 moved  two largest shares 23.2%/20.4% -> 17.7%/16.9%
+    largest_r4.large   n=11  L=0.158215  p/lambda=0.3699  threshold=0.6301  gainers 6/7 moved  two largest shares 99.6%/0.1% -> 65.2%/4.4%
+    largest_m4.large   n=12  L=0.178486  p/lambda=0.3715  threshold=0.6285  gainers 5/6 moved  two largest shares 99.8%/0.1% -> 63.8%/3.5%
+    window_n2          n=2   L=0.071868  p/lambda=0.3489  threshold=0.6511  gainers 1/2 moved  two largest shares 92.3%/7.7% -> 66.7%/33.3%
+    symmetric          n=5   L=0.000000  p/lambda=0.8000  threshold=0.2000  gainers 0/0 moved  two largest shares 20.0%/20.0% -> 20.0%/20.0%
+    regularity over 400 random instances (12 fully verified, 0 verification failures):
+      the FOC markup identity              worst relative residual 1.91e-14
+      the marginal-value spread formula    worst relative residual 1.80e-14
+      p < lambda                           holds on 400/400
+      single crossing at 1 - p/lambda      holds on 400/400
+      x_OPT majorizes x_NE                 holds on 400/400
+      share variance falls                 holds on 400/400
+      x_NE between x_OPT and C/n  [FALSE]  holds on 114/400
+      x_NE/x_OPT monotone in x_OPT [FALSE] holds on 97/400
+    -> 18.2s
+
+  (b) why beta sets the magnitude: the n = 2 closed forms
+    closed form vs solvers on 10 exponents: worst |L| difference 2.61e-14, worst share-ratio difference 1.33e-15, verification failures 0
+    L_max(beta): 0.17% at beta = 0.02, 17.15% at beta = 0.9999; beta -> 1 limit 17.1573% (= 3 - 2 sqrt 2)
+      at beta = 0.100: exponent gap 1/[(1-b)(2-b)] = 0.58, L_max = 0.87%
+      at beta = 0.860: exponent gap 1/[(1-b)(2-b)] = 6.27, L_max = 13.29%
+    fitted exponents: 95 admissible, beta from 0.0516 to 0.9724; the n = 2 ceiling at the largest is 16.37%
+    measured n = 2 pairs: 55 pairs, 0 outside the closed-form bracket; measured/upper median 0.8518, max 0.9921
+      steepest pair beta = (0.8464, 0.8557): measured 13.073% inside [12.936%, 13.177%]
+    -> 0.3s
+
+  (c) the gap to 25%, decomposed into an n deficit, a beta deficit, a beta-spread deficit and what the search missed
+    vm_type       n     cap    found    n def    b def   spread   search     resid
+    m4.large     12  0.9398   0.1785   0.0108   0.0279   0.0329   0.0007   0.0e+00
+    r4.xlarge    10  0.9594   0.1701   0.0130   0.0187   0.0482   0.0035   0.0e+00
+    m4.2xlarge    9  0.9724   0.1682   0.0145   0.0127   0.0546   0.0011   0.0e+00
+    c4.xlarge    12  0.9296   0.1664   0.0108   0.0324   0.0404   0.0153   0.0e+00
+    c4.large     11  0.8977   0.1649   0.0118   0.0459   0.0274   0.0111   0.0e+00
+    r4.large     11  0.8557   0.1582   0.0118   0.0632   0.0169   0.0000   0.0e+00
+    m4.xlarge    11  0.9010   0.1572   0.0118   0.0446   0.0364   0.0056   0.0e+00
+    c4.2xlarge   10  0.9034   0.1536   0.0130   0.0432   0.0402   0.0009   0.0e+00
+    r4.2xlarge    9  0.8050   0.1328   0.0145   0.0811   0.0216   0.0011   0.0e+00
+    worst case over the instance types: m4.large at L = 17.85%, which is 71.4% of the benchmark. Of the remaining 7.22 points:
+        1.08 points  n bounded by the workloads available (n = 12)
+        2.79 points  beta bounded away from 1 by the data (cap 0.9398)
+        3.29 points  the fitted exponents are spread, not all at the cap
+        0.07 points  what the Phase 5 search missed
+    -> 0.0s
+
+  wrote results/exp_analysis_compression.csv (41 rows, 9 KB)
+  wrote results/exp_analysis_regularity.csv (400 rows, 86 KB)
+  wrote results/exp_analysis.csv (67 rows, 11 KB)
+  wrote results/exp_analysis_pairs.csv (55 rows, 7 KB)
+  wrote results/exp_analysis_fitted_betas.csv (95 rows, 6 KB)
+  wrote results/exp_analysis_gap.csv (9 rows, 2 KB)
+
+total wall clock: 18.5s

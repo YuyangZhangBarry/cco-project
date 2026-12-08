@@ -23,15 +23,15 @@ Centralized optimum (P) for n = 11 users at C = 44
 
   CVXPY cross-check (cvxpy:CLARABEL:optimal):
     max_i |x_cvx - x_kkt| / C     = 1.243e-10 (tol 1e-04)
-    |W_cvx - W_kkt| / W_kkt       = 3.604e-14 (tol 1e-08)
+    |W_cvx - W_kkt| / W_kkt       = 3.604e-14 (tol 1e-07)
     (W_kkt - W_cvx) / W_kkt       = +3.604e-14 (>= 0 up to solver noise: the KKT point is optimal)
     |lam_cvx - lam_kkt| / lam_kkt = 2.275e-09
     max_i |x_cvx - x_kkt| / x_kkt = 1.411e-09 (diagnostic only -- see CROSS_CHECK_XTOL)
 
 Random-instance cross-check: 200 instances, n in [2, 12], C in [1, 500], seed 20261130
   worst max_i |x_cvx - x_kkt| / C       = 1.319e-05 (tol 1e-04)
-  worst |W_cvx - W_kkt| / W_kkt         = 2.439e-10 (tol 1e-08)
-  most negative (W_kkt - W_cvx) / W_kkt = +0.000e+00 (tol -1e-08: CVXPY never beat the KKT point)
+  worst |W_cvx - W_kkt| / W_kkt         = 2.439e-10 (tol 1e-07)
+  most negative (W_kkt - W_cvx) / W_kkt = +0.000e+00 (tol -1e-07: CVXPY never beat the KKT point)
   worst |lam_cvx - lam_kkt| / lam_kkt   = 2.974e-06
   worst KKT stationarity residual       = 3.316e-15
   worst KKT capacity residual           = 9.984e-15

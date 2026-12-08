@@ -1,9 +1,10 @@
-"""Phase 5 step 24: the figures and the summary table.
+"""Phase 5 step 24 and Phase 6 step 26: the figures and the generated tables.
 
 What is worth testing about a plotting module is not what it looks like -- that is checked
 by opening the files -- but the properties the plan actually asks for:
 
-* **"regenerates every figure from the CSVs alone"** (verification step 5). Tested by
+* **"regenerates every figure from the CSVs alone"** (verification step 5), for the
+  Phase 6 figure and table as much as for the Phase 5 ones. Tested by
   copying only ``results/*.csv`` into a scratch directory, pointing the module at it, and
   regenerating everything there. A figure that secretly needed a solver, the Scout
   download, or a non-CSV artefact fails. The module's imports are checked too, so the
@@ -70,7 +71,8 @@ def test_figures_does_not_import_the_solvers() -> None:
         assert forbidden not in names, forbidden
     text = (F.ROOT / "src" / "figures.py").read_text()
     for module in ("src.central", "src.nash", "src.experiments", "src.verify",
-                   "src.scout_data", "src.valuations", "src.inventory"):
+                   "src.scout_data", "src.valuations", "src.inventory",
+                   "src.headroom", "src.analysis"):
         assert f"import {module}" not in text and f"from {module}" not in text, module
 
 
@@ -78,6 +80,8 @@ def test_a_missing_csv_is_an_actionable_error(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(F, "RESULTS", tmp_path)
     with pytest.raises(FileNotFoundError, match="python -m src.experiments --all"):
         F.fig_summary()
+    with pytest.raises(FileNotFoundError, match="python -m src.headroom --all"):
+        F.fig_loss_vs_beta()
 
 
 def test_an_optional_csv_may_be_absent(tmp_path, monkeypatch) -> None:
@@ -146,7 +150,18 @@ def test_table_summary_flags_a_benchmark_violation_loudly(csv_only) -> None:
 
 
 def test_every_committed_sweep_csv_stays_within_the_benchmark() -> None:
-    """A guard on the artefacts themselves, independent of any figure."""
+    """A guard on the artefacts themselves, independent of any figure.
+
+    One kind of row is exempt from ``verified``, and only one: Phase 6's
+    ``source == "closed_form"`` rows, which describe the ``beta -> 1`` limit that double
+    precision cannot represent (:func:`src.headroom.linear_limit`). They must be marked
+    unverified *and* must be the only unverified rows there are -- so the exemption cannot
+    quietly widen to cover a solved instance that failed.
+
+    Everything that was solved carries ``verified``, in Phase 6 as in Phase 5. That
+    includes ``exp_analysis_regularity.csv``, which is 400 solved instances and is held to
+    exactly the same standard as a sweep.
+    """
     checked = 0
     for path in RESULT_CSVS:
         if not path.name.startswith("exp_"):
@@ -157,7 +172,12 @@ def test_every_committed_sweep_csv_stays_within_the_benchmark() -> None:
         assert frame["loss"].min() >= -1e-9, path.name
         assert frame["loss"].max() <= F.BENCHMARK + 1e-9, path.name
         if "verified" in frame.columns:
-            assert bool(frame["verified"].all()), path.name
+            solved = (frame[frame["source"] == "solved"] if "source" in frame.columns
+                      else frame)
+            assert bool(solved["verified"].all()), path.name
+            if "source" in frame.columns:
+                unsolved = frame[frame["source"] != "solved"]
+                assert len(unsolved) and not bool(unsolved["verified"].any()), path.name
         checked += 1
     if checked == 0:
         pytest.skip("no Phase 5 CSVs committed yet")

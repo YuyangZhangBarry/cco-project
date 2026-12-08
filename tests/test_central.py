@@ -317,7 +317,7 @@ def test_naming_a_solver_still_tries_only_that_one(monkeypatch) -> None:
 def test_the_scs_fallback_clears_its_own_calibrated_tolerance() -> None:
     """The fallback is judged at *its* accuracy, which is looser and documented as such.
 
-    Holding SCS to Clarabel's `1e-8` welfare tolerance would make a successful
+    Holding SCS to Clarabel's own welfare tolerance would make a successful
     corroboration read as a disagreement: measured over the harsh random instances, SCS
     reaches ~5e-6 relatively on ``W``, not 1e-10.
     """

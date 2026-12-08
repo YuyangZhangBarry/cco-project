@@ -351,8 +351,11 @@ def test_the_equilibrium_fails_to_equalize_marginal_values(seed: int) -> None:
     the factor ``(1 - x_i/C)``, and the spread vanishes only when all shares coincide --
     which is the symmetric case with zero loss.
 
-    (No inequality holds between ``p*`` and ``lambda*`` in general: the two prices are
-    normalized differently, and either can be the larger.)
+    (``p* < lambda*`` always, which this docstring previously denied. Phase 6 proves it in
+    one line: if ``p* >= lambda*`` then ``v_i'(x_i^NE) = p*/(1 - s_i) > lambda* =
+    v_i'(x_i^OPT)`` for every ``i``, so ``x_i^NE < x_i^OPT`` for every ``i`` by strict
+    monotonicity of ``v_i'``, and the two allocations cannot both sum to ``C``. See
+    ``docs/phase6_headroom_analysis.md``; the assertion is below.)
     """
     rng = np.random.default_rng(16_000 + seed)
     vals, capacity = random_instance(rng, int(rng.integers(2, 8)))
@@ -364,6 +367,7 @@ def test_the_equilibrium_fails_to_equalize_marginal_values(seed: int) -> None:
     assert mv_opt.max() / mv_opt.min() == pytest.approx(1.0, rel=1e-10)
     assert mv_ne.max() / mv_ne.min() > 1.0 + 1e-9
     assert np.allclose(mv_ne * (1.0 - ne.x / capacity), ne.price, rtol=1e-10)
+    assert ne.price < opt.lam
     assert efficiency_loss(vals, ne.x, opt.x) > 0.0
 
 

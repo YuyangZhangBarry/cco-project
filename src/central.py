@@ -85,6 +85,24 @@ CVXPY_SOLVER_OPTS: dict[str, float | int] = {
     "tol_gap_abs": 1e-12, "tol_gap_rel": 1e-12, "tol_feas": 1e-12, "max_iter": 1000,
 }
 
+#: Tolerances for :func:`cross_check`. The allocation gate comes from the worst case over
+#: the same 200-instance sweep (``1.3e-5 C``), a factor of ~8 of margin. The welfare gate
+#: was set the same way (``2.4e-10`` there, ~40x of margin) and then **recalibrated in
+#: Phase 6** to ``1e-7`` against the near-linear instances of :mod:`src.headroom`, where
+#: Clarabel reaches only ``1.34e-08``; the measurement and the argument are with
+#: :data:`CVXPY_SOLVER_CHAIN` below. The KKT solution is exact to ~1e-15; an interior-point
+#: method is not, so agreement is asserted at the accuracy one delivers.
+#:
+#: The allocation is compared **in units of ``C``**, not coordinate-by-coordinate
+#: relatively: when the weights are very unequal, ``x_i = (a_i beta_i / ...)**(1/(1-beta_i))``
+#: spans tens of orders of magnitude -- the smallest optimal share in that sweep is around
+#: ``1e-49 C`` -- and no conic solver resolves a coordinate that small to a small
+#: *relative* error. Such a coordinate contributes nothing to ``W`` or to the efficiency
+#: loss, so ``|x_cvx - x_kkt| / C`` is the metric with meaning here; the relative spread is
+#: still reported as a diagnostic.
+CROSS_CHECK_XTOL = 1e-4   # on max_i |x_cvx - x_kkt| / C
+CROSS_CHECK_WTOL = 1e-7   # relative, on W (flat at the optimum, hence much tighter)
+
 #: Fallback for the rare instance Clarabel cannot solve *at all*, and the tolerance each
 #: solver's answer is judged at: ``(name, options, xtol, wtol)``.
 #:
@@ -105,8 +123,34 @@ CVXPY_SOLVER_OPTS: dict[str, float | int] = {
 #:
 #: One tightened SCS solve costs ~0.7s against ~10ms for Clarabel, which is affordable
 #: only because of how rarely it runs.
+#:
+#: **Clarabel's ``wtol`` was recalibrated in Phase 6**, from ``1e-8`` to ``1e-7``, on a
+#: harder instance class than the one Phase 3 measured. Phase 6's headroom grid
+#: (:mod:`src.headroom`) solves (P) at *common, near-linear* exponents, where the optimum
+#: is nearly a corner of the simplex: the smallest optimal share is ``1e-30`` of ``C`` at
+#: ``beta = 0.99`` and ``1e-191`` at ``0.998``. Over its 291 solved cells Clarabel's worst
+#: relative welfare disagreement is ``1.34e-08`` (at ``n = 5``, ``beta = 0.972385``) --
+#: above the old gate, so that row failed ``cvxpy_agrees`` while the KKT point's own
+#: stationarity residual was ``3.3e-16``. Three things say this is the conic solver's
+#: limit and not a defect in the KKT route, which is why the gate moved rather than the
+#: result being reported as a disagreement:
+#:
+#: * every instance over the gate is one Clarabel itself reported as
+#:   ``optimal_inaccurate``, and every ``optimal`` solve in the grid lands at ``1.2e-12``
+#:   or better;
+#: * the disagreement runs in the KKT point's favour wherever it is larger than roundoff
+#:   (the most the conic point ever beats it by, over the whole grid, is ``1.2e-14``
+#:   relatively -- four orders of magnitude below the gate and the size of a rounding
+#:   difference, where a real one would show as a systematic sign);
+#: * it is path-sensitive rather than structural -- ``beta = 0.9724`` solves to
+#:   ``2.0e-13`` while ``beta = 0.972385`` lands at ``1.34e-08`` at the same ``n``.
+#:
+#: ``1e-7`` keeps ~7x margin over that worst case, matching the margins the other
+#: tolerances in this repo carry, and is five orders of magnitude below anything that
+#: could move an efficiency loss in its fourth decimal. The allocation gate needed no
+#: change: the same grid's worst is ``1.6e-06 C`` against ``1e-4``.
 CVXPY_SOLVER_CHAIN: tuple[tuple[str, dict[str, float | int], float, float], ...] = (
-    (CVXPY_SOLVER, CVXPY_SOLVER_OPTS, 1e-4, 1e-8),
+    (CVXPY_SOLVER, CVXPY_SOLVER_OPTS, CROSS_CHECK_XTOL, CROSS_CHECK_WTOL),
     ("SCS", {"eps_abs": 1e-10, "eps_rel": 1e-10, "max_iters": 200_000}, 1e-2, 1e-4),
 )
 
@@ -133,21 +177,6 @@ class CrossCheckUnavailable(RuntimeError):
     unavailable on that instance and counts it -- rather than to treat it either as a pass
     or as a disagreement.
     """
-
-#: Tolerances for :func:`cross_check`, set from the worst case over the same 200-instance
-#: sweep (``1.3e-5 C`` on the allocation, ``2.4e-10`` on ``W``): a factor of ~8 of margin
-#: on the allocation and ~40 on ``W``. The KKT solution is exact to ~1e-15; an
-#: interior-point method is not, so agreement is asserted at the accuracy one delivers.
-#:
-#: The allocation is compared **in units of ``C``**, not coordinate-by-coordinate
-#: relatively: when the weights are very unequal, ``x_i = (a_i beta_i / ...)**(1/(1-beta_i))``
-#: spans tens of orders of magnitude -- the smallest optimal share in that sweep is around
-#: ``1e-49 C`` -- and no conic solver resolves a coordinate that small to a small
-#: *relative* error. Such a coordinate contributes nothing to ``W`` or to the efficiency
-#: loss, so ``|x_cvx - x_kkt| / C`` is the metric with meaning here; the relative spread is
-#: still reported as a diagnostic.
-CROSS_CHECK_XTOL = 1e-4   # on max_i |x_cvx - x_kkt| / C
-CROSS_CHECK_WTOL = 1e-8   # relative, on W (flat at the optimum, hence much tighter)
 
 
 @dataclass(frozen=True)

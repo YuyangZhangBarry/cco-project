@@ -1,13 +1,13 @@
-"""Phase 5, step 24: every figure and table, regenerated from the committed CSVs alone.
+"""Phase 5 step 24 and Phase 6 step 26: every figure and table, from the CSVs alone.
 
-This module never solves anything. It reads ``results/*.csv`` -- the Phase 2 fit tables and
-the Phase 5 sweep tables -- and writes ``results/fig_*.png`` plus
-``results/table_summary.md``. That separation is deliberate: it is the plan's
-verification step 5 ("``python -m src.figures`` regenerates every figure from the CSVs
-alone"), and it means a figure can never disagree with the numbers in the write-up, since
-both come from the same files.
+This module never solves anything. It reads ``results/*.csv`` -- the Phase 2 fit tables,
+the Phase 5 sweep tables and the Phase 6 headroom and analysis tables -- and writes
+``results/fig_*.png`` plus ``results/table_summary.md`` and ``results/table_headroom.md``.
+That separation is deliberate: it is the plan's verification step 5 ("``python -m
+src.figures`` regenerates every figure from the CSVs alone"), and it means a figure can
+never disagree with the numbers in the write-up, since both come from the same files.
 
-The figures, in the order step 24 lists them:
+The figures, in the order steps 24 and 26 list them:
 
 1. ``fig_fits``           -- fitted ``f_i`` against observed throughput, per workload
 2. ``fig_allocations``    -- ``x_OPT`` vs ``x_NE`` for representative instances, against
@@ -16,7 +16,9 @@ The figures, in the order step 24 lists them:
 4. ``fig_loss_n3``        -- the loss across the ``n = 3`` weight simplex (ternary heatmaps)
 5. ``fig_loss_vs_capacity`` -- the loss along the capacity axis
 6. ``fig_loss_vs_n``      -- the loss against the number of users
-7. ``fig_summary``        -- the largest loss per sweep against the 25% reference line
+7. ``fig_loss_vs_beta``   -- the family's ceiling against ``beta`` and against ``n``, with
+                             the fitted exponents marked (Phase 6, step 26)
+8. ``fig_summary``        -- the largest loss per sweep against the 25% reference line
 
 **Design choices, so they are decisions rather than defaults.** Three categorical colors
 at most per panel, in a fixed order, taken from a palette validated for colour-vision
@@ -120,9 +122,10 @@ def _read(name: str, required: bool = True) -> pd.DataFrame | None:
     if required:
         raise FileNotFoundError(
             f"results/{name}.csv (or .csv.gz) is missing. Run "
-            f"`python -m src.scout_data` (Phase 2) and "
-            f"`python -m src.experiments --all` (Phase 5) first: this module only reads "
-            f"CSVs, it does not solve anything."
+            f"`python -m src.scout_data` (Phase 2), "
+            f"`python -m src.experiments --all` (Phase 5), "
+            f"`python -m src.headroom --all` and `python -m src.analysis --all` "
+            f"(Phase 6) first: this module only reads CSVs, it does not solve anything."
         )
     return None
 
@@ -546,7 +549,119 @@ def fig_loss_vs_n() -> Path:
         return _save(fig, "fig_loss_vs_n")
 
 
-# -- 7: the summary ------------------------------------------------------------
+# -- 7: the ceiling against beta and n (Phase 6) -------------------------------
+
+
+def fig_loss_vs_beta() -> Path:
+    """Phase 6: the ceiling the valuation family admits, against ``beta`` and against ``n``.
+
+    Two panels, because the family's supremum is approached along two limits and they are
+    not interchangeable.
+
+    *Left* -- the ``n = 2`` ceiling ``L_max(beta)`` from :mod:`src.analysis`' closed form,
+    with the family's ceiling at ``n = 12`` (the largest workload set Scout offers) and at
+    ``n = 100`` from :mod:`src.headroom`'s search. Every admissible fitted exponent is a
+    rug mark underneath, so the reader can see where Scout's workloads actually sit: the
+    rug stops well short of the right-hand edge, which is the whole ``beta`` story.
+
+    *Right* -- the same ceiling against ``n`` at three exponents: the default instance
+    type's cap, the steepest cap in the dataset, and the ``beta -> 1`` closed form. The
+    third one is the ``1/4 - Theta(1/n)`` curve, and the gap between it and ``0.25`` at
+    ``n = 12`` is the ``n`` deficit of the decomposition.
+
+    The point marked on both panels is the largest loss found anywhere in this project.
+    """
+    curve = _read("exp_analysis")
+    headroom = _read("exp_headroom")
+    marks = _read("exp_analysis_fitted_betas", required=False)
+    gap = _read("exp_analysis_gap", required=False)
+
+    solved = headroom[headroom["source"] == "solved"]
+    family = solved[solved["search"] == "family_ceiling"]
+    limit = headroom[headroom["source"] == "closed_form"].sort_values("n")
+    best = None if gap is None or not len(gap) else gap.sort_values(
+        "loss_found", ascending=False).iloc[0]
+
+    with plt.rc_context(RC):
+        fig, (ax, bx) = plt.subplots(1, 2, figsize=(9.6, 4.2))
+
+        # -- left: against beta
+        ax.plot(curve["beta"], curve["loss_max"], color=SERIES[0], linewidth=1.8,
+                zorder=3, label="$n = 2$ ceiling (closed form)")
+        for n, color, dash in ((12, SERIES[1], (0, (6, 2))), (100, SERIES[2], (0, (2, 2)))):
+            sub = family[family["n"] == n].sort_values("beta_max")
+            if len(sub):
+                ax.plot(sub["beta_max"], sub["loss"], color=color, linewidth=1.5,
+                        linestyle=dash, marker="o", markersize=2.8,
+                        markeredgecolor=SURFACE, markeredgewidth=0.6, zorder=3,
+                        label=f"$n = {n}$ ceiling (searched)")
+        if marks is not None and len(marks):
+            # A rug, not a fourth series: these are locations on the beta axis, and the
+            # quantity they carry (which workload) is not a magnitude.
+            ax.plot(marks["beta"], np.full(len(marks), 0.006), linestyle="none",
+                    marker="|", markersize=7, color=INK_MUTED, zorder=2,
+                    label=f"fitted exponents ({len(marks)} workloads)")
+            top = marks["beta"].max()
+            ax.annotate(f"steepest fit  $\\beta = {top:.3f}$",
+                        xy=(top, 0.006), xytext=(top - 0.07, 0.045),
+                        fontsize=7.0, color=INK_SECONDARY, ha="right",
+                        arrowprops=dict(arrowstyle="-", color=AXIS, linewidth=0.8))
+        if best is not None:
+            ax.plot([best["beta_cap"]], [best["loss_found"]], marker="D", markersize=5,
+                    color=INK, markeredgecolor=SURFACE, markeredgewidth=0.8, zorder=4)
+            ax.annotate(f"largest found: {best['loss_found']:.2%}\n"
+                        f"({best['vm_type']}, $n = {int(best['n'])}$)",
+                        xy=(best["beta_cap"], best["loss_found"]),
+                        xytext=(0.47, best["loss_found"] + 0.018),
+                        fontsize=7.0, color=INK_SECONDARY, ha="left",
+                        arrowprops=dict(arrowstyle="-", color=AXIS, linewidth=0.8))
+        _benchmark_line(ax)
+        _loss_axis(ax)
+        ax.set_xlim(0.0, 1.0)
+        ax.set_xlabel(r"power-law exponent  $\beta$  (common to all users)")
+        ax.set_title("Ceiling against the exponent\n"
+                     "largest loss found over the weight simplex",
+                     fontsize=9.5, loc="left")
+        _legend_under_benchmark(ax, fontsize=7.0)
+
+        # -- right: against n
+        # The default instance type's cap and the steepest cap in the dataset: the two
+        # the text argues from, not the two extremes of an alphabetical list.
+        fitted_caps = solved[solved["search"] == "fitted_caps"]
+        default_cap = fitted_caps[fitted_caps["vm_type"] == "r4.large"]["beta_cap"]
+        shown = [float(default_cap.iloc[0]) if len(default_cap) else None,
+                 float(fitted_caps["beta_cap"].max()) if len(fitted_caps) else None]
+        for cap, color, marker in zip(shown, (SERIES[0], SERIES[1]), ("o", "s")):
+            if cap is None:
+                continue
+            sub = fitted_caps[fitted_caps["beta_cap"] == cap].sort_values("n")
+            bx.plot(sub["n"], sub["loss"], color=color, linewidth=1.5, marker=marker,
+                    markersize=3.4, markeredgecolor=SURFACE, markeredgewidth=0.8,
+                    zorder=3, label=rf"$\beta \leq {cap:.4f}$")
+        bx.plot(limit["n"], limit["loss"], color=SERIES[2], linewidth=1.6,
+                linestyle=(0, (5, 2)), marker="^", markersize=3.4,
+                markeredgecolor=SURFACE, markeredgewidth=0.8, zorder=3,
+                label=r"$\beta \to 1$ limit (closed form)")
+        if best is not None:
+            bx.plot([int(best["n"])], [best["loss_found"]], marker="D", markersize=5,
+                    linestyle="none", color=INK, markeredgecolor=SURFACE,
+                    markeredgewidth=0.8, zorder=4, label="largest found")
+        _benchmark_line(bx, label=False)   # the left panel already names the line
+        _loss_axis(bx, ylabel="")
+        bx.set_xscale("log")
+        bx.set_xticks([2, 3, 5, 8, 12, 20, 50, 100])
+        _plain_log_ticks(bx, axis="x")
+        bx.set_xlabel("number of users  $n$")
+        bx.set_title("Ceiling against the number of users\n"
+                     "the benchmark needs $n \\to \\infty$ as well as $\\beta \\to 1$",
+                     fontsize=9.5, loc="left")
+        bx.legend(loc="lower right", fontsize=7.0, framealpha=0.9)
+
+        fig.tight_layout()
+        return _save(fig, "fig_loss_vs_beta")
+
+
+# -- 8: the summary ------------------------------------------------------------
 
 
 def fig_summary() -> Path:
@@ -675,6 +790,107 @@ def table_summary() -> Path:
     return path
 
 
+def table_headroom() -> Path:
+    """``results/table_headroom.md``: the Phase 6 headroom and gap tables.
+
+    Separate from ``table_summary.md``, which is the Phase 5 record. Same rule: generated,
+    never hand-edited, so the explanation cannot quote a number that no artifact holds.
+    """
+    headroom = _read("exp_headroom")
+    gap = _read("exp_analysis_gap", required=False)
+    curve = _read("exp_analysis", required=False)
+    solved = headroom[headroom["source"] == "solved"]
+    limit = headroom[headroom["source"] == "closed_form"].sort_values("n")
+
+    lines = [
+        "# Phase 6 results: headroom and analysis",
+        "",
+        "Generated by `python -m src.figures` from `results/exp_headroom.csv` and",
+        "`results/exp_analysis*.csv`. Do not edit.",
+        "",
+        "Every maximum here is the **largest loss found** among the tested instances of the",
+        "valuation family -- a search, not a proved worst case. The only proved bound is the",
+        f"{BENCHMARK:.0%} of Johari & Tsitsiklis (2004).",
+        "",
+        "## What the family admits",
+        "",
+        "| search | instances | largest found | % of the bound | at n | at beta |",
+        "|---|---|---|---|---|---|",
+    ]
+    for name, sub in solved.groupby("search", sort=True):
+        best = sub.loc[sub["loss"].idxmax()]
+        lines.append(
+            f"| `{name}` | {len(sub)} | **{best['loss']:.4f}** = {100 * best['loss']:.2f}% "
+            f"| {best['loss'] / BENCHMARK:.1%} | {int(best['n'])} | "
+            f"{best['beta_min']:.4f}-{best['beta_max']:.4f} |"
+        )
+    lines += [
+        "",
+        "## The beta -> 1 ceiling, in closed form",
+        "",
+        "`M(n, 1) = m t / [(1 + t)(m(1 + t) + 1)]` with `t = sqrt(1 + 1/m)`, `m = n - 1`,",
+        "attained at weight ratio `R* = 1 + t`. It rises to `1/4` as `1/4 - Theta(1/n)`.",
+        "",
+        "| n | R* | M(n, 1) | % of the bound | largest found at beta <= 0.998 |",
+        "|---|---|---|---|---|",
+    ]
+    at_max_beta = solved[solved["search"] == "family_ceiling"]
+    beta_top = at_max_beta["beta_max"].max() if len(at_max_beta) else float("nan")
+    for _, r in limit.iterrows():
+        sub = at_max_beta[(at_max_beta["n"] == r["n"])
+                          & (at_max_beta["beta_max"] == beta_top)]
+        solved_at = f"{float(sub['loss'].iloc[0]):.4f}" if len(sub) else ""
+        lines.append(
+            f"| {int(r['n'])} | {r['weight_ratio']:.6f} | **{r['loss']:.4f}** | "
+            f"{r['loss'] / BENCHMARK:.1%} | {solved_at} |"
+        )
+
+    if gap is not None and len(gap):
+        lines += [
+            "",
+            "## The gap to the bound, decomposed",
+            "",
+            "Four non-overlapping pieces, in percentage points of loss, summing to",
+            f"`{BENCHMARK:.0%} - L_found` by construction (`residual` is that identity's",
+            "residual):",
+            "",
+            "| instance type | n | beta cap | largest found | n deficit | beta deficit | "
+            "beta-spread deficit | search deficit | residual |",
+            "|---|---|---|---|---|---|---|---|---|",
+        ]
+        for _, r in gap.sort_values("loss_found", ascending=False).iterrows():
+            lines.append(
+                f"| `{r['vm_type']}` | {int(r['n'])} | {r['beta_cap']:.4f} | "
+                f"**{100 * r['loss_found']:.2f}%** | {100 * r['n_deficit']:.2f} | "
+                f"{100 * r['beta_deficit']:.2f} | "
+                f"{100 * r['beta_spread_deficit']:.2f} | "
+                f"{100 * r['search_deficit']:.2f} | {r['residual']:.1e} |"
+            )
+    if curve is not None and len(curve):
+        lines += [
+            "",
+            "## The n = 2 ceiling against the exponent",
+            "",
+            "| beta | exponent gap 1/[(1-b)(2-b)] | L_max(beta) | % of the bound |",
+            "|---|---|---|---|",
+        ]
+        for beta in (0.1, 0.3, 0.5, 0.7, 0.8, 0.9, 0.95, 0.98):
+            r = curve.iloc[int((curve["beta"] - beta).abs().idxmin())]
+            lines.append(
+                f"| {r['beta']:.3f} | {r['exponent_gap']:.2f} | "
+                f"**{r['loss_max']:.4f}** | {r['loss_max'] / BENCHMARK:.1%} |"
+            )
+        lines.append(
+            f"| 1 (limit) | infinite | **{curve['linear_limit'].iloc[0]:.4f}** "
+            f"| {curve['linear_limit'].iloc[0] / BENCHMARK:.1%} |"
+        )
+    lines.append("")
+    path = RESULTS / "table_headroom.md"
+    path.write_text("\n".join(lines))
+    print(f"  wrote results/{path.name} ({path.stat().st_size / 1024:.0f} KB)")
+    return path
+
+
 FIGURES = {
     "fits": fig_fits,
     "allocations": fig_allocations,
@@ -682,8 +898,10 @@ FIGURES = {
     "loss_n3": fig_loss_n3,
     "loss_vs_capacity": fig_loss_vs_capacity,
     "loss_vs_n": fig_loss_vs_n,
+    "loss_vs_beta": fig_loss_vs_beta,
     "summary": fig_summary,
     "table": table_summary,
+    "table_headroom": table_headroom,
 }
 
 
