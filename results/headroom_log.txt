@@ -1,5 +1,5 @@
 Phase 6, step 25 -- headroom: what the valuation family itself admits
-  seed 20261208; synthetic users at r = 4, C = n x 4
+  dataset scout; seed 20261208; synthetic users at r = 4, C = n x 4, measured window [4, 48]
   exponents solved up to beta = 0.998 (beyond it the optimum's smallest share underflows; see BETA_MAX_SOLVED)
   fitted exponent caps: m4.2xlarge 0.9724 (4-12 nodes), r4.xlarge 0.9594 (4-24 nodes), m4.large 0.9398 (4-48 nodes), ...
 
@@ -17,7 +17,7 @@ Phase 6, step 25 -- headroom: what the valuation family itself admits
     n=30   max over the exponent grid: L = 0.244774 (97.9% of the benchmark); beta -> 1 limit 0.245780
     n=50   max over the exponent grid: L = 0.246462 (98.6% of the benchmark); beta -> 1 limit 0.247481
     n=100  max over the exponent grid: L = 0.247717 (99.1% of the benchmark); beta -> 1 limit 0.248745
-    -> 195 rows (182 solved, 13 closed-form) in 160.7s; max L = 0.248745; failures 0
+    -> 195 rows (182 solved, 13 closed-form) in 159.7s; max L = 0.248745; failures 0
 
   fitted_caps: 9 instance-type exponent caps x 8 user counts
     m4.2xlarge  beta <= 0.9724  n=2: 0.1637  n=3: 0.1921  n=5: 0.2113  n=8: 0.2211  n=9: 0.2228  n=10: 0.2242  n=11: 0.2253  n=12: 0.2262
@@ -29,19 +29,19 @@ Phase 6, step 25 -- headroom: what the valuation family itself admits
     c4.large    beta <= 0.8977  n=2: 0.1430  n=3: 0.1661  n=5: 0.1814  n=8: 0.1890  n=9: 0.1904  n=10: 0.1915  n=11: 0.1923  n=12: 0.1930
     r4.large    beta <= 0.8557  n=2: 0.1318  n=3: 0.1523  n=5: 0.1656  n=8: 0.1722  n=9: 0.1734  n=10: 0.1743  n=11: 0.1751  n=12: 0.1757
     r4.2xlarge  beta <= 0.8050  n=2: 0.1188  n=3: 0.1365  n=5: 0.1478  n=8: 0.1534  n=9: 0.1544  n=10: 0.1552  n=11: 0.1558  n=12: 0.1563
-    -> 72 rows (72 solved, 0 closed-form) in 47.0s; max L = 0.226195; failures 0
+    -> 72 rows (72 solved, 0 closed-form) in 46.7s; max L = 0.226195; failures 0
 
-  fitted_vectors: 9 instance types, fitted exponents, weights searched
-    c4.2xlarge  n=10  structured 0.153158 -> 0.153644  n_eff 4/10  (Phase 5: 0.152727, +9.16e-04)
-    c4.large    n=11  structured 0.164764 -> 0.164939  n_eff 5/11  (Phase 5: 0.153887, +1.11e-02)
-    c4.xlarge   n=12  structured 0.165810 -> 0.166440  n_eff 6/12  (Phase 5: 0.151102, +1.53e-02)
+  fitted_vectors: 9 hardware configurations, fitted exponents, weights searched
     m4.2xlarge  n=9   structured 0.167656 -> 0.168239  n_eff 5/9  (Phase 5: 0.167165, +1.07e-03)
-    m4.large    n=12  structured 0.178200 -> 0.178486  n_eff 6/12  (Phase 5: 0.177774, +7.12e-04)
-    m4.xlarge   n=11  structured 0.156932 -> 0.157224  n_eff 6/11  (Phase 5: 0.151606, +5.62e-03)
-    r4.2xlarge  n=9   structured 0.132434 -> 0.132819  n_eff 4/9  (Phase 5: 0.131719, +1.10e-03)
-    r4.large    n=11  structured 0.157951 -> 0.158215  n_eff 6/11  (Phase 5: 0.158215, +4.28e-11)
     r4.xlarge   n=10  structured 0.169585 -> 0.170085  n_eff 6/10  (Phase 5: 0.166615, +3.47e-03)
-    -> 9 rows (9 solved, 0 closed-form) in 56.4s; max L = 0.178486; failures 0
+    m4.large    n=12  structured 0.178200 -> 0.178486  n_eff 6/12  (Phase 5: 0.177774, +7.12e-04)
+    c4.xlarge   n=12  structured 0.165810 -> 0.166440  n_eff 6/12  (Phase 5: 0.151102, +1.53e-02)
+    c4.2xlarge  n=10  structured 0.153158 -> 0.153644  n_eff 4/10  (Phase 5: 0.152727, +9.16e-04)
+    m4.xlarge   n=11  structured 0.156932 -> 0.157224  n_eff 6/11  (Phase 5: 0.151606, +5.62e-03)
+    c4.large    n=11  structured 0.164764 -> 0.164939  n_eff 5/11  (Phase 5: 0.153887, +1.11e-02)
+    r4.large    n=11  structured 0.157951 -> 0.158215  n_eff 6/11  (Phase 5: 0.158215, +4.28e-11)
+    r4.2xlarge  n=9   structured 0.132434 -> 0.132819  n_eff 4/9  (Phase 5: 0.131719, +1.10e-03)
+    -> 9 rows (9 solved, 0 closed-form) in 56.7s; max L = 0.178486; failures 0
 
   window: 7 user counts x 4 exponent caps, shares held inside [4, 48] nodes
     n=2   <=0.8557: 0.07187  <=0.9398: 0.07712  <=0.9724: 0.07907  <=0.9980: 0.08057
@@ -51,7 +51,7 @@ Phase 6, step 25 -- headroom: what the valuation family itself admits
     n=6   <=0.8557: 0.04429  <=0.9398: 0.04515  <=0.9724: 0.04533  <=0.9980: 0.04542
     n=8   <=0.8557: 0.03462  <=0.9398: 0.03466  <=0.9724: 0.03466  <=0.9980: 0.03466
     n=12  <=0.8557: 0.02345  <=0.9398: 0.02345  <=0.9724: 0.02362  <=0.9980: 0.02398
-    -> 28 rows (28 solved, 0 closed-form) in 153.6s; max L = 0.080574; failures 0
+    -> 28 rows (28 solved, 0 closed-form) in 151.9s; max L = 0.080574; failures 0
 
   summary
     rows 304 (291 solved, 13 closed-form); verification failures 0; losses outside [0, 0.25]: 0
@@ -66,6 +66,6 @@ Phase 6, step 25 -- headroom: what the valuation family itself admits
   family -- a search, not a proved worst case. The 25% is the proved bound, and
   every solved row was checked against it.
 
-  wrote results/exp_headroom.csv (304 rows, 241 KB)
+  wrote results/exp_headroom.csv (304 rows, 243 KB)
 
-total wall clock: 418.6s
+total wall clock: 416.4s

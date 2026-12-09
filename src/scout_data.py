@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Sequence
 
 import numpy as np
 import pandas as pd
@@ -96,6 +97,12 @@ class WorkloadFit:
     n_incr_violations: int
     n_conc_triples: int
     n_conc_violations: int
+
+    #: Which measured dataset the fit came from. Defaults to ``"scout"`` so every
+    #: Phase 1-6 call site is unchanged; Phase 7's loaders set it to ``"c3o"`` or
+    #: ``"spec_mpi2007"``. Downstream phases never branch on it -- it exists so an
+    #: artifact row can say where its ``beta_i`` was measured.
+    dataset: str = "scout"
 
     label: str = field(init=False)
 
@@ -211,6 +218,60 @@ def _reference_count(nodes: np.ndarray, rule: str) -> float:
     raise ValueError(f"unknown reference rule {rule!r}; choose from {REFERENCE_CHOICES}")
 
 
+def fit_observations(
+    nodes: np.ndarray | Sequence[float],
+    throughput: np.ndarray | Sequence[float],
+    *,
+    vm_type: str,
+    workload: str,
+    framework: str,
+    datasize: str,
+    dataset: str = "scout",
+    reference_rule: str = REFERENCE_RULE,
+) -> WorkloadFit:
+    """Fit one profile from its ``(x, T(x))`` points, whatever dataset they came from.
+
+    This is the single OLS path in the repo. Phase 7's loaders
+    (:mod:`src.c3o_data`, :mod:`src.spec_data`) call it directly so that a ``beta_i``
+    measured on C3O or SPEC MPI2007 is computed by exactly the same code as a ``beta_i``
+    measured on Scout -- otherwise a cross-dataset comparison would also be comparing two
+    fitting implementations. The four identity fields keep their Scout names across
+    datasets; each loader's docstring states what it maps onto them.
+
+    One observation per ``x``: aggregating replicates is each loader's decision (Scout has
+    none, C3O has five runs per configuration, SPEC MPI2007 three iterations), so it
+    happens before this call and is recorded there.
+    """
+    ident = {"vm_type": vm_type, "workload": workload, "framework": framework,
+             "datasize": datasize}
+    nodes = np.asarray(nodes)
+    tput = np.asarray(throughput, dtype=float)
+    if nodes.shape != tput.shape or nodes.ndim != 1:
+        raise ValueError(f"{ident}: need matching 1-D x and T, got "
+                         f"{nodes.shape} and {tput.shape}")
+    order = np.argsort(nodes)
+    nodes, tput = nodes[order], tput[order]
+    if np.any(np.diff(nodes) == 0):
+        raise ValueError(f"{ident}: duplicate node counts {nodes.tolist()}")
+    if nodes.size < MIN_NODE_COUNTS:
+        raise ValueError(f"{ident}: only {nodes.size} node counts, need {MIN_NODE_COUNTS}")
+    if np.any(nodes <= 0):
+        raise ValueError(f"{ident}: non-positive node counts {nodes.tolist()}")
+    if not np.all(np.isfinite(tput)) or np.any(tput <= 0):
+        raise ValueError(f"{ident}: non-positive or non-finite throughput {tput}")
+
+    return WorkloadFit(
+        **ident,
+        dataset=dataset,
+        nodes=nodes,
+        throughput_bps=tput,
+        r_ref=_reference_count(nodes, reference_rule),
+        reference_rule=reference_rule,
+        **_ols_loglog(nodes, tput),
+        **_raw_shape(nodes, tput),
+    )
+
+
 def fit_profile(
     runs: pd.DataFrame, reference_rule: str = REFERENCE_RULE
 ) -> WorkloadFit:
@@ -225,21 +286,12 @@ def fit_profile(
         # Phase 1 established Scout has exactly one run per configuration; if that ever
         # changes, averaging has to be a deliberate decision, not a silent groupby.
         raise ValueError(f"{keys}: duplicate node counts {obs['nodes'].tolist()}")
-    nodes = obs["nodes"].to_numpy()
-    tput = obs["throughput_bps"].to_numpy(dtype=float)
-    if nodes.size < MIN_NODE_COUNTS:
-        raise ValueError(f"{keys}: only {nodes.size} node counts, need {MIN_NODE_COUNTS}")
-    if not np.all(np.isfinite(tput)) or np.any(tput <= 0):
-        raise ValueError(f"{keys}: non-positive or non-finite throughput {tput}")
 
-    return WorkloadFit(
+    return fit_observations(
+        obs["nodes"].to_numpy(),
+        obs["throughput_bps"].to_numpy(dtype=float),
         **keys,
-        nodes=nodes,
-        throughput_bps=tput,
-        r_ref=_reference_count(nodes, reference_rule),
         reference_rule=reference_rule,
-        **_ols_loglog(nodes, tput),
-        **_raw_shape(nodes, tput),
     )
 
 
@@ -283,6 +335,7 @@ def diagnostics_table(fits: list[WorkloadFit]) -> pd.DataFrame:
         lo, hi = f.observed_range
         rows.append(
             {
+                "dataset": f.dataset,
                 "vm_type": f.vm_type,
                 "workload": f.workload,
                 "framework": f.framework,

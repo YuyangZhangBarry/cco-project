@@ -82,6 +82,7 @@ from __future__ import annotations
 import argparse
 import time
 import zlib
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Sequence
 
@@ -92,10 +93,14 @@ from scipy.optimize import minimize, minimize_scalar
 from src.central import solve_central
 from src.experiments import (
     COVERAGE_PENALTY,
+    DATASETS,
+    DEFAULT_DATASET,
+    MAX_USERS,
     NM_FATOL,
     NM_XATOL,
     Z_MAX,
     admissible,
+    stratified_subset,
     _weights_from_z,
     _z_from_weights,
 )
@@ -842,15 +847,89 @@ def closed_form_row(n: int, *, search: str, note: str = "") -> dict:
     }
 
 
+# -- Phase 7: the same searches on another dataset -----------------------------
+
+
+@dataclass(frozen=True)
+class Geometry:
+    """The three numbers a dataset contributes to an otherwise synthetic search.
+
+    Everything else about these searches is a property of the valuation family, not of any
+    dataset -- which is why ``family_ceiling`` and ``linear_limit`` take no geometry at
+    all and their rows are the same whichever dataset is being read against them.
+
+    * ``r_ref`` is arbitrary by the ``A_i = a_i r_i**(-beta_i)`` argument in the module
+      docstring (a test pins the invariance), and is carried only so a row's shares are
+      reported in the same units as that dataset's node counts.
+    * ``capacity_per_user`` is **not** arbitrary once the exponents differ: ``L`` is
+      capacity-homogeneous only when every ``beta_i`` coincides (Phase 4), so
+      ``fitted_vectors`` has to sit at the dataset's own ``C = n q``.
+    * ``window`` is what "no extrapolation" means for that dataset, and it is the number
+      that differs most: Scout measured 4-48 nodes, C3O 2-12 instances, SPEC MPI2007
+      8-800 ranks.
+    """
+
+    dataset: str
+    r_ref: float
+    capacity_per_user: float
+    window_lo: float
+    window_hi: float
+    prefix: str
+
+    def capacity_for(self, n: int) -> float:
+        return float(n) * self.capacity_per_user
+
+
+def geometry_for(dataset: str = DEFAULT_DATASET) -> Geometry:
+    """Read :class:`Geometry` off the dataset's own admissible fits.
+
+    Scout's values are also available as the module constants :data:`R_REF`,
+    :data:`CAPACITY_PER_USER` and :data:`WINDOW_LO`/:data:`WINDOW_HI`, and a test asserts
+    the derived values reproduce them -- so the Phase 6 artifacts are unaffected by this
+    being computed rather than hard-coded.
+    """
+    _, _, prefix = DATASETS[dataset]
+    fits = [f for f in _all_fits(dataset) if f.admissible]
+    if not fits:
+        raise ValueError(f"{dataset}: no admissible fits to take a geometry from")
+    return Geometry(
+        dataset=dataset,
+        # median r_i over the default hardware configuration, as Phase 5's C = n q rule.
+        r_ref=float(np.median([f.r_ref for f in admissible(dataset=dataset)])),
+        capacity_per_user=float(np.median([f.r_ref for f in admissible(dataset=dataset)])),
+        window_lo=float(min(f.nodes.min() for f in fits)),
+        window_hi=float(max(f.nodes.max() for f in fits)),
+        prefix=prefix,
+    )
+
+
+def _all_fits(dataset: str):
+    """Every eligible fit of a dataset, admissible or not."""
+    loader, _, _ = DATASETS[dataset]
+    return loader(**({"machine_type": None} if dataset == "c3o" else {}))
+
+
 # -- the searches --------------------------------------------------------------
 
 
-def vm_types() -> list[str]:
-    """Scout's instance types, in the order :mod:`src.experiments` sweeps them."""
-    return sorted({f.vm_type for f in fit_all()})
+def vm_types(dataset: str = DEFAULT_DATASET) -> list[str]:
+    """A dataset's hardware configurations, as :mod:`src.experiments` sweeps them."""
+    return sorted({f.vm_type for f in _all_fits(dataset)})
 
 
-def beta_caps(types: Sequence[str] | None = None) -> list[dict]:
+#: How many hardware configurations the per-configuration searches cover, when a dataset
+#: offers more. Scout offers nine instance types, so this is a no-op for it; SPEC MPI2007
+#: offers 123 series, and running ``fitted_caps`` and ``fitted_vectors`` on all of them
+#: would cost 14x what Phase 6 cost for a list of near-duplicate exponent caps. The nine
+#: kept are the **steepest** by ``beta_max``, which is what both searches are about -- the
+#: ceiling at the exponents the data permits -- and the full per-configuration exponent
+#: table is in ``results/*fit_diagnostics.csv`` either way.
+CONFIG_LIMIT = 9
+
+
+def beta_caps(types: Sequence[str] | None = None,
+              dataset: str = DEFAULT_DATASET,
+              limit: int | None = CONFIG_LIMIT) -> list[dict]:
     """The largest admissible fitted exponent per instance type, with its node window.
 
     Read from the Phase 2 fits rather than hard-coded, so the caps the headroom is measured
@@ -860,10 +939,14 @@ def beta_caps(types: Sequence[str] | None = None) -> list[dict]:
     but was only run at 4-12 nodes), so no single instance type offers both.
     """
     out = []
-    for vm in (vm_types() if types is None else types):
-        fits = admissible(vm)
+    for vm in (vm_types(dataset) if types is None else types):
+        fits = [f for f in _all_fits(dataset) if f.vm_type == vm and f.admissible]
         if len(fits) < 2:
             continue
+        if len(fits) > MAX_USERS:
+            # Same cap and same reason as the Phase 5 sweeps: a comparison across
+            # hardware configurations must not also be a comparison of n.
+            fits = stratified_subset(fits, MAX_USERS)
         out.append({
             "vm_type": vm,
             "n": len(fits),
@@ -873,7 +956,8 @@ def beta_caps(types: Sequence[str] | None = None) -> list[dict]:
             "nodes_lo": float(min(f.nodes.min() for f in fits)),
             "nodes_hi": float(max(f.nodes.max() for f in fits)),
         })
-    return sorted(out, key=lambda d: -d["beta_max"])
+    out = sorted(out, key=lambda d: -d["beta_max"])
+    return out if limit is None else out[:limit]
 
 
 def search_family_ceiling(*, rng: np.random.Generator, quick: bool = False,
@@ -907,23 +991,28 @@ def search_family_ceiling(*, rng: np.random.Generator, quick: bool = False,
 
 
 def search_fitted_caps(*, rng: np.random.Generator, quick: bool = False,
+                       geom: Geometry | None = None,
                        log: Callable[[str], None] = print) -> list[dict]:
     """The ceiling at the exponents the data permits -- the number 17.78% reads against."""
-    caps = beta_caps()
-    # The user counts the dataset actually offers (9-12 admissible profiles per instance
-    # type) plus small ones for the shape of the curve. 9 and 10 are here because
-    # :mod:`src.analysis`' gap decomposition needs ``M(n, beta_cap)`` at the *same* ``n``
-    # as the instance type it is decomposing, and four of the nine types have 9 or 10.
-    ns = (2, 12) if quick else (2, 3, 5, 8, 9, 10, 11, 12)
+    geom = geom or geometry_for()
+    caps = beta_caps(dataset=geom.dataset)
+    # The user counts the dataset actually offers, plus small ones for the shape of the
+    # curve. The dataset's own counts have to be in here because :mod:`src.analysis`'
+    # gap decomposition needs ``M(n, beta_cap)`` at the *same* ``n`` as the configuration
+    # it is decomposing -- four of Scout's nine types have 9 or 10, and SPEC MPI2007 has
+    # series at 6 and 7. Taking the union keeps Scout's grid exactly as Phase 6 ran it.
+    ns = ((2, 12) if quick
+          else tuple(sorted({2, 3, 5, 8, 9, 10, 11, 12} | {c["n"] for c in caps})))
     rows: list[dict] = []
     log(f"  fitted_caps: {len(caps)} instance-type exponent caps x {len(ns)} user counts")
     for cap in caps:
         for n in ns:
             got = ceiling_common_beta(n, cap["beta_max"],
+                                      capacity=geom.capacity_for(n), r_ref=geom.r_ref,
                                       corroborate=bool(rng.random() < CORROBORATE_RATE))
             rows.append(row(
                 np.full(n, cap["beta_max"]), got["weights"], got["capacity"],
-                search="fitted_caps",
+                r_ref=geom.r_ref, search="fitted_caps",
                 note=f"{cap['vm_type']}:beta<={cap['beta_max']:.4f},n={n}",
                 extra={"vm_type": cap["vm_type"], "beta_cap": cap["beta_max"],
                        "vm_n_admissible": cap["n"],
@@ -939,6 +1028,7 @@ def search_fitted_caps(*, rng: np.random.Generator, quick: bool = False,
 
 
 def search_fitted_vectors(*, rng: np.random.Generator, quick: bool = False,
+                          geom: Geometry | None = None,
                           log: Callable[[str], None] = print) -> list[dict]:
     """The weight search at each instance type's actual fitted exponent vector.
 
@@ -948,20 +1038,30 @@ def search_fitted_vectors(*, rng: np.random.Generator, quick: bool = False,
     a Dirichlet sample -- so agreement is evidence about the two searches and not about
     shared code.
     """
-    phase5 = _phase5_vm_type_maxima()
+    geom = geom or geometry_for()
+    phase5 = _phase5_vm_type_maxima(geom.prefix)
     rows: list[dict] = []
-    types = (DEFAULT_VM_TYPE, "m4.large") if quick else vm_types()
-    log(f"  fitted_vectors: {len(types)} instance types, fitted exponents, weights searched")
+    # The same configurations fitted_caps covers, so the two searches are comparable
+    # row for row (and, on SPEC MPI2007, so this does not run 123 Nelder-Mead searches).
+    all_types = [c["vm_type"] for c in beta_caps(dataset=geom.dataset)]
+    types = (all_types[:2] if geom.dataset != DEFAULT_DATASET
+             else (DEFAULT_VM_TYPE, "m4.large")) if quick else all_types
+    log(f"  fitted_vectors: {len(types)} hardware configurations, fitted exponents, "
+        f"weights searched")
     for vm in types:
-        fits = admissible(vm)
+        fits = [f for f in _all_fits(geom.dataset) if f.vm_type == vm and f.admissible]
         if len(fits) < 2:
             continue
+        if len(fits) > MAX_USERS:
+            fits = stratified_subset(fits, MAX_USERS)
         betas = np.array([f.beta for f in fits])
-        capacity = capacity_for(len(fits))
-        got = max_over_weights(betas, capacity, max_subset=4 if quick else 8)
+        capacity = geom.capacity_for(len(fits))
+        got = max_over_weights(betas, capacity, r_ref=geom.r_ref,
+                               max_subset=4 if quick else 8)
         ref = phase5.get(vm, float("nan"))
         rows.append(row(
-            betas, got["weights"], capacity, search="fitted_vectors", note=vm,
+            betas, got["weights"], capacity, r_ref=geom.r_ref,
+            search="fitted_vectors", note=vm,
             extra={"vm_type": vm, "beta_cap": float(betas.max()),
                    "labels": ";".join(f.label for f in fits),
                    "phase5_loss": ref, "loss_minus_phase5": got["loss"] - ref,
@@ -985,7 +1085,7 @@ PHASE5_LOSS_FILES = (
 )
 
 
-def _phase5_vm_type_maxima() -> dict[str, float]:
+def _phase5_vm_type_maxima(prefix: str = "") -> dict[str, float]:
     """Phase 5's largest loss found per instance type, over **every** Phase 5 sweep.
 
     Not just the ``vm_type`` sweep's refined row: on ``r4.large`` the ``dirichlet`` sweep
@@ -996,7 +1096,7 @@ def _phase5_vm_type_maxima() -> dict[str, float]:
     """
     best: dict[str, float] = {}
     for name in PHASE5_LOSS_FILES:
-        path = RESULTS / name
+        path = RESULTS / f"{prefix}{name}"
         if not path.exists():
             continue
         frame = pd.read_csv(path, usecols=["vm_types", "loss"])
@@ -1009,22 +1109,32 @@ def _phase5_vm_type_maxima() -> dict[str, float]:
 
 
 def search_window(*, rng: np.random.Generator, quick: bool = False,
+                  geom: Geometry | None = None,
                   log: Callable[[str], None] = print) -> list[dict]:
     """The ceiling with extrapolation off: every share inside the measured node window."""
-    by_type = {c["vm_type"]: c["beta_max"] for c in beta_caps()}
-    caps = sorted({round(by_type[vm], 6) for vm in WINDOW_BETA_CAPS if vm in by_type}
+    geom = geom or geometry_for()
+    caps_all = beta_caps(dataset=geom.dataset)
+    by_type = {c["vm_type"]: c["beta_max"] for c in caps_all}
+    # Scout's three named types are the ones whose windows span 4-48; for another dataset
+    # there is no such list, so the three steepest configurations stand in for it.
+    wanted = (WINDOW_BETA_CAPS if geom.dataset == DEFAULT_DATASET
+              else tuple(c["vm_type"] for c in caps_all[:3]))
+    caps = sorted({round(by_type[vm], 6) for vm in wanted if vm in by_type}
                   | {round(BETA_MAX_SOLVED, 6)})
     ns = (2, 5) if quick else (2, 3, 4, 5, 6, 8, 12)
     rows: list[dict] = []
     log(f"  window: {len(ns)} user counts x {len(caps)} exponent caps, shares held inside "
-        f"[{WINDOW_LO:g}, {WINDOW_HI:g}] nodes")
+        f"[{geom.window_lo:g}, {geom.window_hi:g}] nodes")
     for n in ns:
         for cap in caps:
             corroborate = bool(rng.random() < CORROBORATE_RATE)
-            got = ceiling_in_window(n, cap, corroborate=corroborate)
+            got = ceiling_in_window(n, cap, lo=geom.window_lo, hi=geom.window_hi,
+                                    r_ref=geom.r_ref, corroborate=corroborate)
             rows.append(row(
                 got["betas"], got["weights"], got["capacity"], search="window",
-                note=f"n={n},beta<={cap:g}", window=(WINDOW_LO, WINDOW_HI),
+                r_ref=geom.r_ref,
+                note=f"n={n},beta<={cap:g}",
+                window=(geom.window_lo, geom.window_hi),
                 extra={"beta_cap": cap, "k_big": got["k_big"],
                        "corner_nfev": got["corner_nfev"],
                        "opt_target_rel": got["opt_target_rel"],
@@ -1050,14 +1160,28 @@ _SEARCHES: dict[str, Callable] = {
 }
 
 
+#: ``family_ceiling`` is a property of the valuation family with ``beta`` free, so its
+#: rows are identical whichever dataset is being read against them. It therefore takes no
+#: geometry and is not re-run per dataset.
+DATASET_FREE_SEARCHES = ("family_ceiling",)
+
+
 def run_all(searches: Sequence[str] = SEARCH_NAMES, *, seed: int = SEED,
-            quick: bool = False, write: bool = True,
+            dataset: str = DEFAULT_DATASET, quick: bool = False, write: bool = True,
             log: Callable[[str], None] = print) -> pd.DataFrame:
-    """Run the requested searches, write ``results/exp_headroom.csv``, return the frame."""
-    caps = beta_caps()
+    """Run the requested searches, write ``results/[prefix]exp_headroom.csv``.
+
+    ``dataset`` selects one of :data:`src.experiments.DATASETS`; its geometry (capacity
+    rule and measured window) comes from :func:`geometry_for`. Scout is the default and
+    writes the Phase 6 artifact under its original name.
+    """
+    geom = geometry_for(dataset)
+    caps = beta_caps(dataset=dataset)
     log("Phase 6, step 25 -- headroom: what the valuation family itself admits")
-    log(f"  seed {seed}{'  [QUICK MODE: coarse grids]' if quick else ''}; "
-        f"synthetic users at r = {R_REF:g}, C = n x {CAPACITY_PER_USER:g}")
+    log(f"  dataset {dataset}; seed {seed}"
+        f"{'  [QUICK MODE: coarse grids]' if quick else ''}; "
+        f"synthetic users at r = {geom.r_ref:g}, C = n x {geom.capacity_per_user:g}, "
+        f"measured window [{geom.window_lo:g}, {geom.window_hi:g}]")
     log(f"  exponents solved up to beta = {BETA_MAX_SOLVED} "
         f"(beyond it the optimum's smallest share underflows; see BETA_MAX_SOLVED)")
     log(f"  fitted exponent caps: "
@@ -1069,7 +1193,8 @@ def run_all(searches: Sequence[str] = SEARCH_NAMES, *, seed: int = SEED,
     rows: list[dict] = []
     for name in searches:
         t0 = time.perf_counter()
-        got = _SEARCHES[name](rng=search_rng(name, seed), quick=quick, log=log)
+        kw = {} if name in DATASET_FREE_SEARCHES else {"geom": geom}
+        got = _SEARCHES[name](rng=search_rng(name, seed), quick=quick, log=log, **kw)
         rows += got
         solved = [r for r in got if r["source"] == "solved"]
         bad = [r for r in solved if not r["verified"]]
@@ -1084,10 +1209,11 @@ def run_all(searches: Sequence[str] = SEARCH_NAMES, *, seed: int = SEED,
         log("")
 
     frame = pd.DataFrame(rows)
+    frame.insert(0, "dataset", dataset)
     _report(frame, log=log)
     if write:
         RESULTS.mkdir(exist_ok=True)
-        path = RESULTS / "exp_headroom.csv"
+        path = RESULTS / f"{geom.prefix}exp_headroom.csv"
         frame.to_csv(path, index=False, float_format="%.10g")
         log("")
         log(f"  wrote results/{path.name} ({len(frame)} rows, "
@@ -1137,6 +1263,9 @@ def main() -> None:
     ap.add_argument("--search", action="append", default=[], choices=SEARCH_NAMES,
                     help="run only this search (repeatable)")
     ap.add_argument("--list", action="store_true", help="list the search names and exit")
+    ap.add_argument("--dataset", default=DEFAULT_DATASET, choices=sorted(DATASETS),
+                    help=f"which measured dataset's exponents and window to read "
+                         f"against (default: {DEFAULT_DATASET})")
     ap.add_argument("--seed", type=int, default=SEED)
     ap.add_argument("--quick", action="store_true",
                     help="coarse grids (smoke test, not for reported results)")
@@ -1157,13 +1286,15 @@ def main() -> None:
         lines.append(msg)
 
     t0 = time.perf_counter()
-    run_all(searches, seed=args.seed, quick=args.quick, write=not args.no_write, log=log)
+    run_all(searches, seed=args.seed, dataset=args.dataset, quick=args.quick,
+            write=not args.no_write, log=log)
     log("")
     log(f"total wall clock: {time.perf_counter() - t0:.1f}s")
     if not args.no_write:
         RESULTS.mkdir(exist_ok=True)
-        (RESULTS / "headroom_log.txt").write_text("\n".join(lines) + "\n")
-        print("\nWrote results/headroom_log.txt")
+        name = f"{DATASETS[args.dataset][2]}headroom_log.txt"
+        (RESULTS / name).write_text("\n".join(lines) + "\n")
+        print(f"\nWrote results/{name}")
 
 
 if __name__ == "__main__":

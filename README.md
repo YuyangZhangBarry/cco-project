@@ -9,9 +9,15 @@ the 25% worst-case benchmark of Johari & Tsitsiklis (2004).
 
 > Status: complete. All six phases of `plan.md` are done — data inventory, valuation
 > fitting, the centralized optimum, the proportional-bidding equilibrium, the experiments,
-> and the headroom check, the analysis and the write-up — with 652 tests.
+> and the headroom check, the analysis and the write-up — with 697 tests.
 > **Start with [`docs/explanation.md`](docs/explanation.md)**, which is the written
 > explanation the project set out to produce.
+>
+> A seventh phase, outside the proposal's scope, re-runs the whole pipeline on two further
+> measured datasets to separate what is a property of proportional bidding from what is a
+> property of Scout — [`docs/phase7_other_datasets.md`](docs/phase7_other_datasets.md) and
+> [`results/table_datasets.md`](results/table_datasets.md). It does not change any number
+> below.
 
 ## Headline result
 
@@ -51,7 +57,14 @@ make venv        # python3 -m venv .venv && pip install -r requirements.txt
 
 ## Data
 
-Scout: large-scale performance data of Hadoop and Spark on AWS EC2.
+Three measured datasets. **Scout** is the one the proposal commits to and the one every
+number in the headline comes from; the other two are Phase 7, an exploration of whether the
+result travels (see `plan.md` Phase 7 and the module docstrings of `src/c3o_data.py` and
+`src/spec_data.py` for what each one is for).
+
+### Scout — the primary dataset
+
+Large-scale performance data of Hadoop and Spark on AWS EC2.
 
 | | |
 |---|---|
@@ -76,6 +89,49 @@ git sparse-checkout set '/README.md' '/LICENSE' '/dataset/*.md' \
 git checkout master
 ```
 
+### C3O — the replication dataset (Phase 7a)
+
+Spark runtimes on EC2 across six scale-outs, **five runs per configuration**.
+
+| | |
+|---|---|
+| Paper | J. Will, J. Bader, L. Thamsen, *Towards Collaborative Optimization of Cluster Configurations for Distributed Dataflow Jobs*, IEEE BigData 2020 ([arXiv:2011.07965](https://arxiv.org/abs/2011.07965)) |
+| Repository | <https://github.com/dos-group/c3o-experiments> |
+| Commit | `ccdbbaa4142225d7c057aeabde6cf1d09eae7efb` (branch `main`) |
+| Shape | 4650 executions · 5 jobs · 2–12 instances · 4 instance types · 156 profiles |
+| License | none stated in the repository; cite the paper |
+
+```sh
+make data-c3o        # five TSVs at the pinned commit, ~270 KB
+```
+
+It is the closest available analogue of Scout, and it has the one thing Scout does not:
+repeated runs, so `β` gets a measurement-noise estimate instead of only an OLS standard
+error (`src/replicates.py`). Its scale-out range is narrower, 2–12 against Scout's 4–48.
+
+### SPEC MPI2007 — the stress-test dataset (Phase 7b)
+
+Published HPC results: 13 MPI applications strong-scaled across rank counts on a fixed
+cluster, two or three timed iterations each.
+
+| | |
+|---|---|
+| Source | <https://www.spec.org/mpi2007/results/> — every published result, as per-result CSV |
+| Suite used | MPIM2007 (medium, 13 benchmarks); MPIL2007 (large, 18) via `--suite large` |
+| Shape | 446 published results · 68 systems with ≥3 distinct rank counts · ranks 8–800 |
+| Pinned by | `data/spec_mpi2007/manifest.csv`, written by the fetch |
+
+```sh
+make data-spec       # ~35 min one-time: honours SPEC's published 5 s crawl delay
+```
+
+Its reason to exist is `β`. Phase 6 found that 2.79 of the 7.22 points still separating the
+largest loss found from the 25 % bound are there *because* the measured exponents are
+bounded away from 1 — and SPEC MPI2007 is measured data whose exponents reach 0.94 and
+beyond. **SPEC fair use:** these are SPEC's published results, used only as inputs to a
+fitted exponent. Nothing here is a SPEC metric or comparable to one; the fits use
+per-benchmark run times, and every result id used is recorded in the manifest.
+
 ## Reproduce everything
 
 From a clean checkout:
@@ -84,7 +140,7 @@ From a clean checkout:
 make venv       # the virtualenv and the dependencies
 make data       # fetch Scout (the sparse checkout above), ~15 MB
 make all        # every phase in order, then every figure          (~20 min)
-make test       # 652 tests                                        (~3 min)
+make test       # 697 tests                                        (~3 min)
 ```
 
 `make all` runs, in dependency order:
@@ -104,6 +160,13 @@ make test       # 652 tests                                        (~3 min)
 Each step writes into `results/` and is independent of the ones after it, so any single one
 can be re-run on its own. `make quick` runs the same shape at coarse resolution in a few
 minutes — useful for smoke-testing a change, never for reported results.
+
+Phase 7 is separate, because each of its datasets needs its own fetch:
+
+```sh
+make data-c3o && make data-spec   # the two fetches above
+make phase7                       # fit both; writes results/c3o_* and results/spec_*
+```
 
 ## What each phase produced
 
@@ -158,7 +221,7 @@ decomposition of the distance to the bound.
 | `src/analysis.py` | The mechanism, the `n = 2` closed forms, the gap decomposition |
 | `src/verify.py` | Every per-instance correctness check, in one place |
 | `src/figures.py` | Figures and tables, from `results/*.csv` alone |
-| `tests/` | 652 tests, one file per module |
+| `tests/` | 697 tests, one file per module |
 | `data/scout/` | Raw download (git-ignored, re-fetchable) |
 | `results/` | Generated CSVs, reports, figures |
 | `docs/` | The explanation, plus the per-phase findings behind it |

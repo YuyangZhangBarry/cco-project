@@ -1,0 +1,52 @@
+Phase 6, step 26 -- analysis: why the loss is where it is
+  dataset c3o; seed 20261208; synthetic users at r = 2, C = n x 2
+
+  (a) mechanism: demand withholding, v_i'(x_i) = p / (1 - s_i)
+    largest_r4.2xlarge: searched weights at the fitted exponents, L = 0.196256 (n_eff 4/12)
+    largest_m4.2xlarge: searched weights at the fitted exponents, L = 0.110926 (n_eff 5/12)
+    baseline           n=12  L=0.025974  p/lambda=0.7025  threshold=0.2975  gainers 11/12 moved  two largest shares 78.8%/7.0% -> 30.5%/25.9%
+    largest_r4.2xlarge n=12  L=0.196256  p/lambda=0.3727  threshold=0.6273  gainers 3/4 moved  two largest shares 100.0%/0.0% -> 62.9%/9.9%
+    largest_m4.2xlarge n=12  L=0.110926  p/lambda=0.3103  threshold=0.6897  gainers 4/5 moved  two largest shares 98.0%/0.6% -> 71.3%/8.5%
+    window_n2          n=2   L=0.049518  p/lambda=0.3817  threshold=0.6183  gainers 1/2 moved  two largest shares 85.7%/14.3% -> 62.0%/38.0%
+    symmetric          n=5   L=0.000000  p/lambda=0.8000  threshold=0.2000  gainers 0/0 moved  two largest shares 20.0%/20.0% -> 20.0%/20.0%
+    regularity over 400 random instances (12 fully verified, 0 verification failures):
+      the FOC markup identity              worst relative residual 1.91e-14
+      the marginal-value spread formula    worst relative residual 1.80e-14
+      p < lambda                           holds on 400/400
+      single crossing at 1 - p/lambda      holds on 400/400
+      x_OPT majorizes x_NE                 holds on 400/400
+      share variance falls                 holds on 400/400
+      x_NE between x_OPT and C/n  [FALSE]  holds on 114/400
+      x_NE/x_OPT monotone in x_OPT [FALSE] holds on 97/400
+    -> 24.6s
+
+  (b) why beta sets the magnitude: the n = 2 closed forms
+    closed form vs solvers on 10 exponents: worst |L| difference 2.61e-14, worst share-ratio difference 1.33e-15, verification failures 0
+    L_max(beta): 0.17% at beta = 0.02, 17.15% at beta = 0.9999; beta -> 1 limit 17.1573% (= 3 - 2 sqrt 2)
+      at beta = 0.100: exponent gap 1/[(1-b)(2-b)] = 0.58, L_max = 0.87%
+      at beta = 0.860: exponent gap 1/[(1-b)(2-b)] = 6.27, L_max = 13.29%
+    fitted exponents: 118 admissible, beta from 0.0217 to 0.9894; the n = 2 ceiling at the largest is 16.85%
+    measured n = 2 pairs: 66 pairs, 0 outside the closed-form bracket; measured/upper median 0.6722, max 0.9937
+      steepest pair beta = (0.9588, 0.9894): measured 16.480% inside [15.988%, 16.853%]
+    -> 0.4s
+
+  (c) the gap to 25%, decomposed into an n deficit, a beta deficit, a beta-spread deficit and what the search missed
+    vm_type       n     cap    found    n def    b def   spread   search     resid
+    r4.2xlarge   12  0.9894   0.1963   0.0108   0.0051   0.0379   0.0000   0.0e+00
+    m4.2xlarge   12  0.7589   0.1109   0.0108   0.0991   0.0292   0.0007   0.0e+00
+    c4.2xlarge    8  0.6237   0.0936   0.0164   0.1350   0.0050   0.0015   0.0e+00
+    worst case over the instance types: r4.2xlarge at L = 19.63%, which is 78.5% of the benchmark. Of the remaining 5.37 points:
+        1.08 points  n bounded by the workloads available (n = 12)
+        0.51 points  beta bounded away from 1 by the data (cap 0.9894)
+        3.79 points  the fitted exponents are spread, not all at the cap
+        0.00 points  what the Phase 5 search missed
+    -> 0.0s
+
+  wrote results/c3o_exp_analysis_compression.csv (43 rows, 12 KB)
+  wrote results/c3o_exp_analysis_regularity.csv (400 rows, 86 KB)
+  wrote results/c3o_exp_analysis.csv (67 rows, 11 KB)
+  wrote results/c3o_exp_analysis_pairs.csv (66 rows, 17 KB)
+  wrote results/c3o_exp_analysis_fitted_betas.csv (118 rows, 14 KB)
+  wrote results/c3o_exp_analysis_gap.csv (3 rows, 1 KB)
+
+total wall clock: 25.4s

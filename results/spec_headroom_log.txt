@@ -1,0 +1,54 @@
+Phase 6, step 25 -- headroom: what the valuation family itself admits
+  dataset spec_mpi2007; seed 20261208; synthetic users at r = 12, C = n x 12, measured window [8, 800]
+  exponents solved up to beta = 0.998 (beyond it the optimum's smallest share underflows; see BETA_MAX_SOLVED)
+  fitted exponent caps: Discovery-Intel-Xeon-E7-8837-2.67-GHz-DDR3-1#1 0.9986 (32-128 nodes), SGI-Altix-ICE-8400EX-Intel-Xeon-X5680-3.33-G#1 0.9979 (24-768 nodes), GW2000h-GW170hq-Intel-Xeon-X5570-2.93-GHz#1 0.9952 (16-64 nodes), ...
+
+  fitted_caps: 9 instance-type exponent caps x 10 user counts
+    Discovery-Intel-Xeon-E7-8837-2.67-GHz-DDR3-1#1 beta <= 0.9986  n=2: 0.1712  n=3: 0.2015  n=5: 0.2223  n=6: 0.2271  n=7: 0.2305  n=8: 0.2329  n=9: 0.2348  n=10: 0.2363  n=11: 0.2376  n=12: 0.2386
+    SGI-Altix-ICE-8400EX-Intel-Xeon-X5680-3.33-G#1 beta <= 0.9979  n=2: 0.1710  n=3: 0.2013  n=5: 0.2220  n=6: 0.2268  n=7: 0.2302  n=8: 0.2326  n=9: 0.2345  n=10: 0.2360  n=11: 0.2372  n=12: 0.2382
+    GW2000h-GW170hq-Intel-Xeon-X5570-2.93-GHz#1 beta <= 0.9952  n=2: 0.1702  n=3: 0.2003  n=5: 0.2209  n=6: 0.2256  n=7: 0.2290  n=8: 0.2314  n=9: 0.2333  n=10: 0.2348  n=11: 0.2360  n=12: 0.2370
+    Atlantis-Intel-Xeon-X5482-3.20-GHz#1 beta <= 0.9931  n=2: 0.1696  n=3: 0.1995  n=5: 0.2200  n=6: 0.2247  n=7: 0.2280  n=8: 0.2304  n=9: 0.2323  n=10: 0.2338  n=11: 0.2350  n=12: 0.2360
+    SGI-Rackable-C2112-4GP3-Intel-Xeon-E5-2699-v#1 beta <= 0.9931  n=2: 0.1696  n=3: 0.1995  n=5: 0.2200  n=6: 0.2247  n=7: 0.2280  n=8: 0.2304  n=9: 0.2323  n=10: 0.2338  n=11: 0.2350  n=12: 0.2359
+    SGI-Altix-4700-Bandwidth-System-Itanium-2-Pr#1 beta <= 0.9929  n=2: 0.1695  n=3: 0.1995  n=5: 0.2199  n=6: 0.2246  n=7: 0.2279  n=8: 0.2303  n=9: 0.2322  n=10: 0.2337  n=11: 0.2349  n=12: 0.2358
+    Discovery-Intel-Xeon-E7-4870-2.40-GHz-DDR3-1#1 beta <= 0.9924  n=2: 0.1694  n=3: 0.1993  n=5: 0.2197  n=6: 0.2244  n=7: 0.2277  n=8: 0.2301  n=9: 0.2319  n=10: 0.2334  n=11: 0.2346  n=12: 0.2356
+    GW2000h-GW170hq-Intel-Xeon-X5570-2.93-Ghz#1 beta <= 0.9902  n=2: 0.1688  n=3: 0.1985  n=5: 0.2187  n=6: 0.2234  n=7: 0.2267  n=8: 0.2291  n=9: 0.2309  n=10: 0.2324  n=11: 0.2336  n=12: 0.2346
+    QDR-Benchmark-Cluster-QLogic-TrueScale-Infin#1 beta <= 0.9894  n=2: 0.1685  n=3: 0.1982  n=5: 0.2184  n=6: 0.2231  n=7: 0.2263  n=8: 0.2287  n=9: 0.2306  n=10: 0.2320  n=11: 0.2332  n=12: 0.2342
+    -> 90 rows (90 solved, 0 closed-form) in 148.5s; max L = 0.238566; failures 0
+
+  fitted_vectors: 9 hardware configurations, fitted exponents, weights searched
+    Discovery-Intel-Xeon-E7-8837-2.67-GHz-DDR3-1#1 n=11  structured 0.219826 -> 0.220116  n_eff 7/11  (Phase 5: 0.219957, +1.60e-04)
+    SGI-Altix-ICE-8400EX-Intel-Xeon-X5680-3.33-G#1 n=12  structured 0.210561 -> 0.210840  n_eff 10/12  (Phase 5: 0.206619, +4.22e-03)
+    GW2000h-GW170hq-Intel-Xeon-X5570-2.93-GHz#1 n=6   structured 0.206211 -> 0.206267  n_eff 5/6  (Phase 5: 0.206262, +4.51e-06)
+    Atlantis-Intel-Xeon-X5482-3.20-GHz#1 n=8   structured 0.207000 -> 0.207933  n_eff 6/8  (Phase 5: 0.198741, +9.19e-03)
+    SGI-Rackable-C2112-4GP3-Intel-Xeon-E5-2699-v#1 n=7   structured 0.170615 -> 0.171254  n_eff 4/7  (Phase 5: 0.171288, -3.38e-05)
+    SGI-Altix-4700-Bandwidth-System-Itanium-2-Pr#1 n=10  structured 0.211983 -> 0.212480  n_eff 8/10  (Phase 5: 0.209955, +2.53e-03)
+    Discovery-Intel-Xeon-E7-4870-2.40-GHz-DDR3-1#1 n=11  structured 0.218177 -> 0.218452  n_eff 8/11  (Phase 5: 0.193067, +2.54e-02)
+    GW2000h-GW170hq-Intel-Xeon-X5570-2.93-Ghz#1 n=10  structured 0.219241 -> 0.219548  n_eff 8/10  (Phase 5: 0.211734, +7.81e-03)
+    QDR-Benchmark-Cluster-QLogic-TrueScale-Infin#1 n=11  structured 0.214077 -> 0.214443  n_eff 8/11  (Phase 5: 0.205007, +9.44e-03)
+    -> 9 rows (9 solved, 0 closed-form) in 269.8s; max L = 0.220116; failures 0
+
+  window: 7 user counts x 4 exponent caps, shares held inside [8, 800] nodes
+    n=2   <=0.9952: 0.13135  <=0.9979: 0.13168  <=0.9980: 0.13169  <=0.9986: 0.13176
+    n=3   <=0.9952: 0.14581  <=0.9979: 0.14616  <=0.9980: 0.14617  <=0.9986: 0.14624
+    n=4   <=0.9952: 0.14810  <=0.9979: 0.14845  <=0.9980: 0.14846  <=0.9986: 0.14853
+    n=5   <=0.9952: 0.14677  <=0.9979: 0.14711  <=0.9980: 0.14712  <=0.9986: 0.14719
+    n=6   <=0.9952: 0.14404  <=0.9979: 0.14437  <=0.9980: 0.14438  <=0.9986: 0.14445
+    n=8   <=0.9952: 0.13715  <=0.9979: 0.13745  <=0.9980: 0.13746  <=0.9986: 0.13752
+    n=12  <=0.9952: 0.12284  <=0.9979: 0.12307  <=0.9980: 0.12308  <=0.9986: 0.12313
+    -> 28 rows (28 solved, 0 closed-form) in 251.2s; max L = 0.148532; failures 0
+
+  summary
+    rows 127 (127 solved, 0 closed-form); verification failures 0; losses outside [0, 0.25]: 0
+    group size: k = 1 won in 17 of 17 corroborated common-exponent cells (one big user against n-1 equals -- the Johari-Tsitsiklis worst-case shape)
+    full-dimensional Nelder-Mead corroboration on 26 cells: best improvement +1.28e-13 (so the structured family is the maximum)
+    fitted_caps      largest found 0.238566 (95.4% of the benchmark) at n=12, beta in [0.9986, 0.9986]
+    fitted_vectors   largest found 0.220116 (88.0% of the benchmark) at n=11, beta in [0.1705, 0.9986]
+    window           largest found 0.148532 (59.4% of the benchmark) at n=4, beta in [0.7243, 0.9986]
+
+  Every maximum above is the largest loss found among the TESTED instances of the
+  family -- a search, not a proved worst case. The 25% is the proved bound, and
+  every solved row was checked against it.
+
+  wrote results/spec_exp_headroom.csv (127 rows, 94 KB)
+
+total wall clock: 762.0s

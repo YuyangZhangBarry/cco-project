@@ -1,0 +1,42 @@
+Phase 6, step 25 -- headroom: what the valuation family itself admits
+  dataset c3o; seed 20261208; synthetic users at r = 2, C = n x 2, measured window [2, 12]
+  exponents solved up to beta = 0.998 (beyond it the optimum's smallest share underflows; see BETA_MAX_SOLVED)
+  fitted exponent caps: r4.2xlarge 0.9894 (2-12 nodes), m4.2xlarge 0.7589 (2-12 nodes), c4.2xlarge 0.6237 (2-12 nodes), ...
+
+  fitted_caps: 3 instance-type exponent caps x 8 user counts
+    r4.2xlarge  beta <= 0.9894  n=2: 0.1685  n=3: 0.1982  n=5: 0.2184  n=8: 0.2287  n=9: 0.2306  n=10: 0.2320  n=11: 0.2332  n=12: 0.2342
+    m4.2xlarge  beta <= 0.7589  n=2: 0.1077  n=3: 0.1230  n=5: 0.1329  n=8: 0.1377  n=9: 0.1385  n=10: 0.1392  n=11: 0.1397  n=12: 0.1401
+    c4.2xlarge  beta <= 0.6237  n=2: 0.0788  n=3: 0.0891  n=5: 0.0955  n=8: 0.0986  n=9: 0.0991  n=10: 0.0995  n=11: 0.0999  n=12: 0.1002
+    -> 24 rows (24 solved, 0 closed-form) in 17.0s; max L = 0.234164; failures 0
+
+  fitted_vectors: 3 hardware configurations, fitted exponents, weights searched
+    r4.2xlarge  n=12  structured 0.195928 -> 0.196256  n_eff 4/12  (Phase 5: 0.196256, -3.78e-11)
+    m4.2xlarge  n=12  structured 0.110662 -> 0.110926  n_eff 5/12  (Phase 5: 0.110232, +6.94e-04)
+    c4.2xlarge  n=8   structured 0.093498 -> 0.093623  n_eff 7/8  (Phase 5: 0.092162, +1.46e-03)
+    -> 3 rows (3 solved, 0 closed-form) in 25.6s; max L = 0.196256; failures 0
+
+  window: 7 user counts x 4 exponent caps, shares held inside [2, 12] nodes
+    n=2   <=0.6237: 0.03706  <=0.7589: 0.04240  <=0.9894: 0.04952  <=0.9980: 0.04974
+    n=3   <=0.6237: 0.03191  <=0.7589: 0.03533  <=0.9894: 0.03850  <=0.9980: 0.03855
+    n=4   <=0.6237: 0.02612  <=0.7589: 0.02869  <=0.9894: 0.02955  <=0.9980: 0.02955
+    n=5   <=0.6237: 0.02139  <=0.7589: 0.02367  <=0.9894: 0.02381  <=0.9980: 0.02381
+    n=6   <=0.6237: 0.01770  <=0.7589: 0.01989  <=0.9894: 0.01992  <=0.9980: 0.01992
+    n=8   <=0.6237: 0.01254  <=0.7589: 0.01450  <=0.9894: 0.01553  <=0.9980: 0.01558
+    n=12  <=0.6237: 0.00705  <=0.7589: 0.00905  <=0.9894: 0.01043  <=0.9980: 0.01046
+    -> 28 rows (28 solved, 0 closed-form) in 129.1s; max L = 0.049738; failures 0
+
+  summary
+    rows 55 (55 solved, 0 closed-form); verification failures 0; losses outside [0, 0.25]: 0
+    group size: k = 1 won in 5 of 5 corroborated common-exponent cells (one big user against n-1 equals -- the Johari-Tsitsiklis worst-case shape)
+    full-dimensional Nelder-Mead corroboration on 14 cells: best improvement +0.00e+00 (so the structured family is the maximum)
+    fitted_caps      largest found 0.234164 (93.7% of the benchmark) at n=12, beta in [0.9894, 0.9894]
+    fitted_vectors   largest found 0.196256 (78.5% of the benchmark) at n=12, beta in [0.0217, 0.9894]
+    window           largest found 0.049738 (19.9% of the benchmark) at n=2, beta in [0.5043, 0.9980]
+
+  Every maximum above is the largest loss found among the TESTED instances of the
+  family -- a search, not a proved worst case. The 25% is the proved bound, and
+  every solved row was checked against it.
+
+  wrote results/c3o_exp_headroom.csv (55 rows, 38 KB)
+
+total wall clock: 172.8s

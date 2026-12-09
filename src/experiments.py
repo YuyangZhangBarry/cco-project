@@ -53,7 +53,10 @@ from scipy.optimize import minimize
 
 from src.central import solve_central
 from src.nash import solve_nash
+from src.c3o_data import DEFAULT_MACHINE_TYPE as C3O_MACHINE_TYPE
+from src.c3o_data import fit_all as c3o_fit_all
 from src.scout_data import DEFAULT_VM_TYPE, WorkloadFit, fit_all
+from src.spec_data import fit_all as spec_fit_all
 from src.valuations import Valuation, efficiency_loss, from_fits
 from src.verify import LOSS_HI, SCALE_FACTORS, Verification, verify_instance
 
@@ -67,6 +70,54 @@ SEED = 20261206
 
 #: The Johari-Tsitsiklis reference line that every summary table is read against.
 BENCHMARK = LOSS_HI
+
+#: Phase 7: the measured datasets these sweeps can run on. Each entry is
+#: ``(fit_all, default hardware label, artifact prefix)``, keyed by the ``dataset`` field
+#: :class:`~src.scout_data.WorkloadFit` carries. Everything below this line is
+#: dataset-agnostic already -- the sweeps consume ``WorkloadFit``s and nothing else -- so
+#: the registry is the whole of the generalization.
+#:
+#: Scout's prefix is empty on purpose: the committed Phase 5 artifacts keep their names and
+#: their contents, and ``tests/test_experiments.py`` asserts the defaults are unchanged.
+DATASETS: dict[str, tuple[Callable[..., list[WorkloadFit]], str | None, str]] = {
+    "scout": (fit_all, DEFAULT_VM_TYPE, ""),
+    "c3o": (c3o_fit_all, C3O_MACHINE_TYPE, "c3o_"),
+    "spec_mpi2007": (spec_fit_all, None, "spec_"),
+}
+
+#: Scout is the proposal's dataset and the one every headline number comes from.
+DEFAULT_DATASET = "scout"
+
+#: Cap on the number of users a sweep runs on, so a cross-dataset comparison is not also a
+#: comparison of ``n``. Phase 6 showed ``n`` moves the loss on its own (1.08 of the 7.22
+#: remaining points), so running C3O's 76 admissible profiles against Scout's 11 would
+#: confound the exponents with the user count -- the one thing Phase 7 is trying to
+#: separate. 12 is the largest admissible set Scout offers on any instance type, so Scout
+#: is never capped and its artifacts are unchanged.
+#:
+#: Two sweeps are also combinatorial in the set size: ``simplex_n2`` enumerates all pairs
+#: and ``simplex_n3`` all triples, which at 76 users is 567k and 10.7M instances.
+MAX_USERS = 12
+
+
+def stratified_subset(fits: Sequence[WorkloadFit], k: int = MAX_USERS
+                      ) -> list[WorkloadFit]:
+    """At most ``k`` profiles, evenly spaced along the sorted ``beta``.
+
+    Deterministic, and chosen to preserve the *spread* of the fitted exponents rather than
+    a random sample of them: Phase 6 found the spread is the single largest term in the gap
+    to the bound (3.29 of 7.22 points), so a subsample that collapsed it would understate
+    the loss for a reason that has nothing to do with the dataset. Both ends are always
+    kept, so the steepest and flattest workloads survive.
+    """
+    fits = list(fits)
+    if len(fits) <= k:
+        return fits
+    if k < 2:
+        raise ValueError(f"need k >= 2 users, got {k}")
+    order = sorted(range(len(fits)), key=lambda i: (fits[i].beta, fits[i].label))
+    picks = np.unique(np.linspace(0, len(order) - 1, k).round().astype(int))
+    return [fits[order[i]] for i in picks]
 
 #: Fraction of instances in a large sweep that get the **full** step-23 verification
 #: (CVXPY cross-check, deviation scan, scale invariance). The cheap checks -- feasibility
@@ -83,6 +134,10 @@ VERIFY_ALL_BELOW = 200
 #: Frames longer than this are written gzipped. Keeps the committed ``results/`` to a few
 #: megabytes instead of forty, without dropping a single row or column.
 LARGE_CSV_ROWS = 2000
+
+#: The companion byte rule for the same decision -- see the comment at the write site.
+#: 512 KB sits above every plain Phase 5 artifact and below every oversized Phase 7 one.
+LARGE_CSV_BYTES = 512 * 1024
 
 #: Grid resolutions. ``n = 2`` is swept as ``a_1 = k / (K+1)``, ``k = 1..K``; ``n = 3`` on
 #: the lattice ``a_i = k_i / K`` with ``k_i >= 1`` and ``sum_i k_i = K``, which has
@@ -252,6 +307,63 @@ def coverage(fits: Sequence[WorkloadFit], x: Sequence[float]) -> dict[str, float
 # -- evaluating one instance ---------------------------------------------------
 
 
+#: The identity columns of a row -- the ones that are known without solving anything.
+#: Everything else is a measurement, and :func:`_unrepresentable_row` sets all of them to
+#: ``nan``/``False`` when an instance turns out to be beyond double precision.
+#: ``tests/test_experiments.py`` asserts the two key sets agree.
+ROW_IDENTITY_FIELDS = ("sweep", "note", "vm_types", "n", "capacity", "capacity_per_user",
+                       "labels", "betas", "weights")
+ROW_MEASURED_FIELDS = (
+    "loss", "welfare_opt", "welfare_ne", "lambda_star", "price_star", "total_bid",
+    "share_opt_min", "share_opt_max", "share_ne_min", "share_ne_max",
+    "coverage_opt", "coverage_ne", "coverage_both", "excess_log",
+    "n_below_opt", "n_above_opt", "n_below_ne", "n_above_ne",
+    "opt_capacity_rel", "ne_capacity_rel", "kkt_stationarity_rel", "ne_foc_rel",
+    "cvxpy_x_abs_diff_over_c", "max_deviation_gain_rel", "scale_loss_abs_diff",
+    "cvxpy_unavailable",
+)
+
+
+def _identity_row(inst: Instance) -> dict:
+    return {
+        "sweep": inst.sweep,
+        "note": inst.note,
+        "vm_types": ",".join(inst.vm_types),
+        "n": inst.n,
+        "capacity": inst.capacity,
+        "capacity_per_user": inst.capacity / inst.n,
+        "labels": ";".join(inst.labels),
+        "betas": ";".join(f"{f.beta:.6f}" for f in inst.fits),
+        "weights": ";".join(f"{w:.9g}" for w in inst.weights),
+    }
+
+
+def _unrepresentable_row(inst: Instance, full_verify: bool, exc: Exception) -> dict:
+    """The row for an instance double precision cannot represent.
+
+    Phase 6 met this wall on Scout at ``beta = 0.999``, where the optimum's smallest share
+    underflows to exactly zero and ``verify`` fails the instance on ``opt_positive``; the
+    convention it set is that such a row is **marked**, not dropped and not repaired. Phase
+    7 meets it far sooner, because C3O's admissible exponents span ``0.022`` to ``0.989``
+    and the share spread goes as ``1/(1 - beta)``: at a skewed weight vector some
+    equilibrium bid underflows to exactly ``0``.
+
+    So the instance is recorded with ``loss = nan`` and ``verified = False``, and the
+    exception text goes on the row. A ``nan`` loss is excluded from every maximum, median
+    and bound check downstream -- it is not a loss of zero, and must never be read as one.
+    """
+    row = _identity_row(inst)
+    row.update({k: np.nan for k in ROW_MEASURED_FIELDS})
+    row.update({
+        "inside_observed_range": False,
+        "verified": False,
+        "verify_full": full_verify,
+        "verify_failures": f"unrepresentable: {type(exc).__name__}: {exc}",
+        "verify_notes": "instance beyond double precision; see _unrepresentable_row",
+    })
+    return row
+
+
 def evaluate(inst: Instance, *, full_verify: bool = False) -> dict:
     """Solve both allocations, form ``L``, measure coverage, and verify -- one CSV row.
 
@@ -261,7 +373,17 @@ def evaluate(inst: Instance, *, full_verify: bool = False) -> dict:
     ``full_verify=True`` adds the CVXPY cross-check, the unilateral-deviation scan, and
     scale invariance. ``verify_skipped`` records which of the three was not run, so a row
     never claims more than was checked.
+
+    An instance the solvers cannot represent in double precision is recorded rather than
+    raised -- see :func:`_unrepresentable_row`.
     """
+    try:
+        return _evaluate(inst, full_verify=full_verify)
+    except (ValueError, FloatingPointError, ZeroDivisionError) as exc:
+        return _unrepresentable_row(inst, full_verify, exc)
+
+
+def _evaluate(inst: Instance, *, full_verify: bool = False) -> dict:
     vals = inst.vals
     c = inst.capacity
     opt = solve_central(vals, c)
@@ -275,15 +397,7 @@ def evaluate(inst: Instance, *, full_verify: bool = False) -> dict:
     cov_opt = coverage(inst.fits, opt.x)
     cov_ne = coverage(inst.fits, ne.x)
     row: dict = {
-        "sweep": inst.sweep,
-        "note": inst.note,
-        "vm_types": ",".join(inst.vm_types),
-        "n": inst.n,
-        "capacity": c,
-        "capacity_per_user": c / inst.n,
-        "labels": ";".join(inst.labels),
-        "betas": ";".join(f"{f.beta:.6f}" for f in inst.fits),
-        "weights": ";".join(f"{w:.9g}" for w in inst.weights),
+        **_identity_row(inst),
         "loss": v.metrics["loss"],
         "welfare_opt": opt.welfare,
         "welfare_ne": ne.welfare,
@@ -677,9 +791,36 @@ def refine_best(result: SweepResult, instances: Sequence[Instance], *,
 # admissible set on the default instance type.
 
 
-def admissible(vm_type: str = DEFAULT_VM_TYPE) -> list[WorkloadFit]:
-    """The Phase 2 admissible profiles (``0 < beta_i < 1``) for one instance type."""
-    return [f for f in fit_all(vm_type=vm_type) if f.admissible]
+def admissible(vm_type: str | None = None,
+               dataset: str = DEFAULT_DATASET) -> list[WorkloadFit]:
+    """The admissible profiles (``0 < beta_i < 1``) for one hardware configuration.
+
+    ``vm_type=None`` takes the dataset's own default (Scout ``r4.large``, C3O
+    ``r4.2xlarge``, SPEC MPI2007 the series :func:`src.spec_data.recommended_series`
+    picks). Phase 2's admissibility rule is applied identically to all three -- a foreign
+    dataset never relaxes it.
+    """
+    if dataset not in DATASETS:
+        raise ValueError(f"unknown dataset {dataset!r}; choose from {sorted(DATASETS)}")
+    loader, default_hw, _ = DATASETS[dataset]
+    hw = default_hw if vm_type is None else vm_type
+    if dataset == "spec_mpi2007" and hw is None:
+        # SPEC has no fixed default: which series carries the most admissible users is a
+        # property of whatever subset of the published results has been cached, so it is
+        # resolved from the data rather than hard-coded.
+        from src.spec_data import (diagnostics_table, load_runs, recommended_series,
+                                   series_table)
+        runs = load_runs()
+        fits = spec_fit_all(runs)
+        pick = recommended_series(series_table(
+            runs, diagnostics_table(fits, runs, n_boot=1)))
+        if pick is None:
+            raise ValueError("no SPEC series has >= 2 admissible profiles")
+        hw = str(pick["vm_type"])
+        return [f for f in fits if f.vm_type == hw and f.admissible]
+    kw = {"machine_type": hw} if dataset == "c3o" else (
+        {"series": hw} if dataset == "spec_mpi2007" else {"vm_type": hw})
+    return [f for f in loader(**kw) if f.admissible]
 
 
 #: Phase 2 flagged ``lr/spark/bigdata`` on ``r4.large``: it passes the ``0 < beta < 1``
@@ -798,15 +939,23 @@ def sweep_dirichlet(fits: Sequence[WorkloadFit], *, rng: np.random.Generator,
 
 
 def sweep_vm_types(*, rng: np.random.Generator, alpha: float = 0.3,
-                   samples: int = 300, log: Callable[[str], None] = print,
+                   samples: int = 300, dataset: str = DEFAULT_DATASET,
+                   max_users: int = MAX_USERS, log: Callable[[str], None] = print,
                    ) -> tuple[SweepResult, list[Instance]]:
-    """Step 22, workload set: the same search run on each of Scout's nine instance types.
+    """Step 22, workload set: the same search run on each hardware configuration.
 
     The fitted exponents differ by instance type (``m4.2xlarge`` reaches ``beta = 0.97``
     against ``0.86`` on ``r4.large``), and the loss grows with ``beta``, so this is the
     sensitivity axis with the most leverage on the headline number.
+
+    Each configuration's set is capped by :func:`stratified_subset` for the reason in
+    :data:`MAX_USERS`: this sweep's whole point is to vary the *exponents* while holding
+    everything else fixed, and on C3O the admissible set runs from 8 profiles on
+    ``c4.2xlarge`` to 76 on ``r4.2xlarge``, which would vary ``n`` by a factor of nine at
+    the same time. No Scout type has more than 12, so Scout is unaffected.
     """
-    all_fits = fit_all()
+    loader, _, _ = DATASETS[dataset]
+    all_fits = loader(**({"machine_type": None} if dataset == "c3o" else {}))
     vms = sorted({f.vm_type for f in all_fits})
     instances = []
     for vm in vms:
@@ -814,6 +963,9 @@ def sweep_vm_types(*, rng: np.random.Generator, alpha: float = 0.3,
         if len(sub) < 2:
             log(f"      skipping {vm}: only {len(sub)} admissible profile(s)")
             continue
+        if len(sub) > max_users:
+            log(f"      {vm}: capping {len(sub)} admissible profiles to {max_users}")
+            sub = stratified_subset(sub, max_users)
         c = default_capacity(sub)
         for a in dirichlet_weights(rng, len(sub), alpha, samples):
             instances.append(Instance(tuple(sub), a, c, sweep="vm_type", note=vm))
@@ -961,8 +1113,10 @@ HEADLINE_ROWS = (
      "equal weights on the default instance type at the baseline capacity"),
     ("largest_default_vm",
      "largest loss found on the default instance type, any n, C, and weights"),
+    # ``{hw}`` is filled with however many hardware configurations the run covered --
+    # Scout's nine EC2 instance types, C3O's four, or however many SPEC series are cached.
     ("largest_overall",
-     "largest loss found over every tested instance, all nine instance types"),
+     "largest loss found over every tested instance, all {hw} hardware configurations"),
     ("largest_no_extrapolation",
      "largest loss found with every share of both allocations inside its own "
      "observed node-count range"),
@@ -980,6 +1134,12 @@ def headline(frames: Sequence[pd.DataFrame], vm_type: str,
     if not rows:
         return pd.DataFrame()
     allrows = pd.concat(rows, ignore_index=True, sort=False)
+    # A nan loss is an instance double precision could not represent, not a loss of zero
+    # (see _unrepresentable_row). It takes part in no maximum and no bound check.
+    n_unrepresentable = int(allrows["loss"].isna().sum())
+    allrows = allrows[allrows["loss"].notna()]
+    if allrows.empty:
+        return pd.DataFrame()
 
     masks = {
         "baseline_equal_weights": (
@@ -992,19 +1152,23 @@ def headline(frames: Sequence[pd.DataFrame], vm_type: str,
         "largest_overall": pd.Series(True, index=allrows.index),
         "largest_no_extrapolation": allrows["inside_observed_range"].astype(bool),
     }
+    n_hw = allrows["vm_types"].nunique()
     out = []
     for name, what in HEADLINE_ROWS:
+        what = what.format(hw=n_hw) if "{hw}" in what else what
         sub = allrows[masks[name]]
         if sub.empty:
             out.append({"headline": name, "what": what, "instances_considered": 0,
                         "loss": np.nan, "loss_pct": np.nan,
-                        "fraction_of_benchmark": np.nan})
+                        "fraction_of_benchmark": np.nan,
+                        "unrepresentable_excluded": n_unrepresentable})
             continue
         best = sub.loc[sub["loss"].idxmax()]
         out.append({
             "headline": name,
             "what": what,
             "instances_considered": len(sub),
+            "unrepresentable_excluded": n_unrepresentable,
             "loss": float(best["loss"]),
             "loss_pct": 100.0 * float(best["loss"]),
             "benchmark_pct": 100.0 * BENCHMARK,
@@ -1045,15 +1209,30 @@ def summarize(results: Sequence[SweepResult], extra: Sequence[pd.DataFrame] = ()
     for name, frame, seconds, n_full in frames:
         if not len(frame):
             continue
-        best = frame.loc[frame["loss"].idxmax()]
-        rows.append({
+        # Instances double precision could not represent carry loss = nan. They stay in
+        # the row count and in ``verification_failures`` -- they are failures, and hiding
+        # them would be the one thing this project does not do -- but they take part in no
+        # maximum, median or bound check: a nan loss is unknown, not zero.
+        scored = frame[frame["loss"].notna()]
+        base = {
             "sweep": name,
             "instances": len(frame),
             "seconds": seconds,
             "full_verified": n_full,
             "verification_failures": int((~frame["verified"]).sum()),
+            "unrepresentable": len(frame) - len(scored),
             "cvxpy_unavailable": (int(frame["cvxpy_unavailable"].fillna(0).sum())
                                   if "cvxpy_unavailable" in frame else 0),
+            "benchmark": BENCHMARK,
+        }
+        if not len(scored):
+            rows.append({**base, "max_loss": float("nan"),
+                         "all_within_benchmark": True})
+            continue
+        best = scored.loc[scored["loss"].idxmax()]
+        frame = scored
+        rows.append({
+            **base,
             "max_loss": float(frame["loss"].max()),
             "max_loss_pct": 100.0 * float(frame["loss"].max()),
             "median_loss": float(frame["loss"].median()),
@@ -1081,24 +1260,41 @@ SWEEP_NAMES = ("baseline", "symmetric", "simplex_n2", "simplex_n3", "dirichlet",
                "vm_type", "n_users", "capacity", "extrapolation")
 
 
-def run_all(sweeps: Sequence[str] = SWEEP_NAMES, *, vm_type: str = DEFAULT_VM_TYPE,
+def run_all(sweeps: Sequence[str] = SWEEP_NAMES, *, vm_type: str | None = None,
+            dataset: str = DEFAULT_DATASET, max_users: int = MAX_USERS,
             seed: int = SEED, quick: bool = False, write: bool = True,
             log: Callable[[str], None] = print) -> dict[str, pd.DataFrame]:
     """Run the requested sweeps, write one CSV each plus the summary, return the frames.
 
     ``quick=True`` keeps the shape of every sweep and shrinks the grids and sample counts;
     it is what the end-to-end test runs, and it is not what the committed CSVs come from.
+
+    ``dataset`` selects one of :data:`DATASETS`. Scout is the default and its artifacts
+    keep their names; Phase 7's datasets write under a prefix (``c3o_exp_*``,
+    ``spec_exp_*``) so no Phase 5 CSV is ever overwritten by a Phase 7 run.
     """
-    fits = admissible(vm_type)
+    if dataset not in DATASETS:
+        raise ValueError(f"unknown dataset {dataset!r}; choose from {sorted(DATASETS)}")
+    _, _, prefix = DATASETS[dataset]
+    full = admissible(vm_type, dataset=dataset)
+    fits = stratified_subset(full, max_users)
+    hw = ",".join(sorted({f.vm_type for f in fits}))
     # Quick mode exists so the end-to-end test exercises every code path in seconds; it
     # shrinks the grids, the sample counts and the refinement budget, and the CSVs it
     # writes are explicitly not the reported results.
     nm_maxfev = 200 if quick else None
-    log(f"Phase 5 -- experiments on {vm_type}: {len(fits)} admissible workload profiles, "
-        f"baseline C = {default_capacity(fits):g} "
+    log(f"Phase 5 -- experiments on {dataset}/{hw}: {len(fits)} admissible workload "
+        f"profiles, baseline C = {default_capacity(fits):g} "
         f"(= n x median r_i, so the equal split is "
         f"{default_capacity(fits) / len(fits):g} nodes/user)")
     log(f"  seed {seed}{'  [QUICK MODE: coarse grids]' if quick else ''}")
+    if len(fits) != len(full):
+        betas = np.array(sorted(f.beta for f in fits))
+        log(f"  capped from {len(full)} admissible profiles to {len(fits)} by "
+            f"stratified_subset (see MAX_USERS): beta spans "
+            f"[{betas.min():.4f}, {betas.max():.4f}], "
+            f"full set [{min(f.beta for f in full):.4f}, "
+            f"{max(f.beta for f in full):.4f}]")
     log(f"  observed node counts: "
         f"{[int(q) for q in observed_node_counts(fits)]}")
     log("")
@@ -1196,7 +1392,8 @@ def run_all(sweeps: Sequence[str] = SWEEP_NAMES, *, vm_type: str = DEFAULT_VM_TY
 
     if "vm_type" in want:
         res, insts = sweep_vm_types(rng=rng_for("vm_type"),
-                                    samples=40 if quick else 300, log=log)
+                                    samples=40 if quick else 300,
+                                    dataset=dataset, max_users=max_users, log=log)
         results.append(res)
         res.frame["vm"] = res.frame["note"]
         out["exp_sweep_vm_type"] = res.frame
@@ -1260,7 +1457,7 @@ def run_all(sweeps: Sequence[str] = SWEEP_NAMES, *, vm_type: str = DEFAULT_VM_TY
     out["exp_summary"] = summary
 
     instance_frames = [r.frame for r in results] + extra
-    head = headline(instance_frames, vm_type, default_capacity(fits), len(fits))
+    head = headline(instance_frames, hw, default_capacity(fits), len(fits))
     if len(head):
         out["exp_headline"] = head
 
@@ -1311,9 +1508,19 @@ def run_all(sweeps: Sequence[str] = SWEEP_NAMES, *, vm_type: str = DEFAULT_VM_TY
             # smaller, and `pandas.read_csv` opens them transparently by extension, so
             # nothing downstream has to know. Small frames stay plain text so they can be
             # read with `head`.
-            gz = len(frame) > LARGE_CSV_ROWS
-            path = RESULTS / f"{name}.csv{'.gz' if gz else ''}"
-            frame.to_csv(path, index=False, float_format="%.10g")
+            # Gzip on either rule: too many rows, or too many bytes. The byte rule is
+            # there for Phase 7 -- C3O's `labels` column is a job name plus its whole
+            # input-parameter setting, so a 2000-row C3O sweep is 3 MB where the same
+            # 2000 Scout rows are 300 KB, and the row rule alone would leave it plain.
+            # No Scout artifact crosses the byte threshold (its largest plain CSV is
+            # exp_headroom.csv at 249 KB), so Phase 5's file names are unchanged.
+            text = frame.to_csv(index=False, float_format="%.10g")
+            gz = len(frame) > LARGE_CSV_ROWS or len(text.encode()) > LARGE_CSV_BYTES
+            path = RESULTS / f"{prefix}{name}.csv{'.gz' if gz else ''}"
+            if gz:
+                frame.to_csv(path, index=False, float_format="%.10g")
+            else:
+                path.write_text(text)
             log(f"  wrote results/{path.name} ({len(frame)} rows, "
                 f"{path.stat().st_size / 1024:.0f} KB"
                 + (", gzipped" if gz else "") + ")")
@@ -1326,7 +1533,13 @@ def main() -> None:
     ap.add_argument("--sweep", action="append", default=[], choices=SWEEP_NAMES,
                     help="run only this sweep (repeatable)")
     ap.add_argument("--list", action="store_true", help="list the sweep names and exit")
-    ap.add_argument("--vm-type", default=DEFAULT_VM_TYPE)
+    ap.add_argument("--dataset", default=DEFAULT_DATASET, choices=sorted(DATASETS),
+                    help=f"which measured dataset to run on (default: {DEFAULT_DATASET})")
+    ap.add_argument("--vm-type", default=None,
+                    help="hardware configuration within the dataset "
+                         "(default: the dataset's own)")
+    ap.add_argument("--max-users", type=int, default=MAX_USERS,
+                    help=f"cap on the workload-set size (default: {MAX_USERS})")
     ap.add_argument("--seed", type=int, default=SEED)
     ap.add_argument("--quick", action="store_true",
                     help="coarse grids and small samples (smoke test, not for results)")
@@ -1347,14 +1560,17 @@ def main() -> None:
         lines.append(msg)
 
     t0 = time.perf_counter()
-    run_all(sweeps, vm_type=args.vm_type, seed=args.seed, quick=args.quick,
+    run_all(sweeps, vm_type=args.vm_type, dataset=args.dataset,
+            max_users=args.max_users, seed=args.seed, quick=args.quick,
             write=not args.no_write, log=log)
     log("")
     log(f"total wall clock: {time.perf_counter() - t0:.1f}s")
     if not args.no_write:
         RESULTS.mkdir(exist_ok=True)
-        (RESULTS / "experiments_log.txt").write_text("\n".join(lines) + "\n")
-        print("\nWrote results/experiments_log.txt")
+        prefix = DATASETS[args.dataset][2]
+        name = f"{prefix}experiments_log.txt"
+        (RESULTS / name).write_text("\n".join(lines) + "\n")
+        print(f"\nWrote results/{name}")
 
 
 if __name__ == "__main__":

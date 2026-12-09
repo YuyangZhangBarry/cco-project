@@ -95,7 +95,7 @@ import pandas as pd
 from scipy.optimize import minimize_scalar
 
 from src.central import solve_central
-from src.experiments import admissible, default_capacity
+from src.experiments import admissible, default_capacity, stratified_subset
 from src.headroom import (
     BETA_MAX_SOLVED,
     CAPACITY_PER_USER,
@@ -108,6 +108,8 @@ from src.headroom import (
     synthetic,
 )
 from src.nash import solve_nash
+from src.experiments import DATASETS, DEFAULT_DATASET
+from src.headroom import Geometry, geometry_for
 from src.scout_data import DEFAULT_VM_TYPE
 from src.valuations import Valuation, efficiency_loss, from_fits
 from src.verify import LOSS_HI, SCALE_FACTORS, verify_instance
@@ -289,7 +291,8 @@ def compression_rows(vals: Sequence[Valuation], capacity: float, *, instance: st
     return rows
 
 
-def named_instances(*, quick: bool = False, log: Callable[[str], None] = print
+def named_instances(*, quick: bool = False, geom: Geometry | None = None,
+                    log: Callable[[str], None] = print
                     ) -> list[tuple[str, list[Valuation], float, list[str]]]:
     """The instances the mechanism table is built on, with why each one is there.
 
@@ -310,32 +313,41 @@ def named_instances(*, quick: bool = False, log: Callable[[str], None] = print
         Five identical users at equal weights. The null case: no asymmetry, no withholding,
         no loss. It is in the table so the reader can see the mechanism switch off.
     """
+    geom = geom or geometry_for()
     out: list[tuple[str, list[Valuation], float, list[str]]] = []
 
-    fits = admissible(DEFAULT_VM_TYPE)
+    fits = stratified_subset(admissible(dataset=geom.dataset))
     out.append(("baseline", from_fits(fits), default_capacity(fits),
                 [f.label for f in fits]))
 
-    types = (DEFAULT_VM_TYPE,) if quick else (DEFAULT_VM_TYPE, "m4.large")
+    caps = beta_caps(dataset=geom.dataset)
+    if geom.dataset == DEFAULT_DATASET:
+        # Phase 6's two: the default type and the one the project's largest loss lives on.
+        types = (DEFAULT_VM_TYPE,) if quick else (DEFAULT_VM_TYPE, "m4.large")
+    else:
+        types = tuple(c["vm_type"] for c in caps[:1 if quick else 2])
     for vm in types:
-        vm_fits = admissible(vm)
+        vm_fits = stratified_subset(admissible(vm, dataset=geom.dataset))
         betas = np.array([f.beta for f in vm_fits])
-        capacity = capacity_for(len(vm_fits))
-        got = max_over_weights(betas, capacity, max_subset=4 if quick else 8)
+        capacity = geom.capacity_for(len(vm_fits))
+        got = max_over_weights(betas, capacity, r_ref=geom.r_ref,
+                               max_subset=4 if quick else 8)
         log(f"    largest_{vm}: searched weights at the fitted exponents, "
             f"L = {got['loss']:.6f} (n_eff {got['n_effective']}/{len(vm_fits)})")
-        out.append((f"largest_{vm}", synthetic(betas, got["weights"]), capacity,
-                    [f.label for f in vm_fits]))
+        out.append((f"largest_{vm}", synthetic(betas, got["weights"], r_ref=geom.r_ref),
+                    capacity, [f.label for f in vm_fits]))
 
-    cap = max(c["beta_max"] for c in beta_caps() if c["vm_type"] == DEFAULT_VM_TYPE)
-    win = ceiling_in_window(2, cap)
-    out.append(("window_n2", synthetic(win["betas"], win["weights"]), win["capacity"],
-                [f"window u{i}" for i in range(2)]))
+    default_hw = types[0] if geom.dataset != DEFAULT_DATASET else DEFAULT_VM_TYPE
+    cap = max(c["beta_max"] for c in caps if c["vm_type"] == default_hw)
+    win = ceiling_in_window(2, cap, lo=geom.window_lo, hi=geom.window_hi,
+                            r_ref=geom.r_ref)
+    out.append(("window_n2", synthetic(win["betas"], win["weights"], r_ref=geom.r_ref),
+                win["capacity"], [f"window u{i}" for i in range(2)]))
 
     n_sym = 5
-    out.append(("symmetric", [Valuation(a=1.0 / n_sym, beta=0.6, r_ref=R_REF,
+    out.append(("symmetric", [Valuation(a=1.0 / n_sym, beta=0.6, r_ref=geom.r_ref,
                                         label=f"identical u{i}") for i in range(n_sym)],
-                capacity_for(n_sym), [f"identical u{i}" for i in range(n_sym)]))
+                geom.capacity_for(n_sym), [f"identical u{i}" for i in range(n_sym)]))
     return out
 
 
@@ -413,11 +425,12 @@ def regularity_rows(*, rng: np.random.Generator, n_instances: int = REGULARITY_I
 
 
 def part_mechanism(*, rng: np.random.Generator, quick: bool = False,
+                   geom: Geometry | None = None,
                    log: Callable[[str], None] = print) -> dict[str, pd.DataFrame]:
     """Part (a): the per-instance withholding table and the regularity scan."""
     log("  (a) mechanism: demand withholding, v_i'(x_i) = p / (1 - s_i)")
     rows: list[dict] = []
-    for name, vals, capacity, labels in named_instances(quick=quick, log=log):
+    for name, vals, capacity, labels in named_instances(quick=quick, geom=geom, log=log):
         rows += compression_rows(vals, capacity, instance=name, labels=labels)
         got = withholding(vals, capacity)
         big = np.argsort(got["s_opt"])[::-1][:2]
@@ -548,12 +561,11 @@ def n2_solver_check(beta: float, log_q: float, *, capacity: float | None = None)
     }
 
 
-def fitted_exponents() -> pd.DataFrame:
+def fitted_exponents(dataset: str = DEFAULT_DATASET) -> pd.DataFrame:
     """Every admissible fitted exponent, with its ``n = 2`` ceiling -- the curve's marks."""
-    from src.scout_data import fit_all  # local: only this function needs the full table
-
+    loader, _, _ = DATASETS[dataset]
     rows = []
-    for f in fit_all():
+    for f in loader(**({"machine_type": None} if dataset == "c3o" else {})):
         if not f.admissible:
             continue
         rows.append({"vm_type": f.vm_type, "label": f.label, "beta": f.beta,
@@ -563,7 +575,8 @@ def fitted_exponents() -> pd.DataFrame:
     return pd.DataFrame(rows).sort_values("beta", ignore_index=True)
 
 
-def n2_pair_bracket(*, log: Callable[[str], None] = print) -> pd.DataFrame:
+def n2_pair_bracket(*, prefix: str = "", log: Callable[[str], None] = print
+                    ) -> pd.DataFrame:
     """Phase 5's measured ``n = 2`` maxima against the closed-form bracket.
 
     A pair with exponents ``beta_1 < beta_2`` is not a common-exponent instance, so
@@ -575,7 +588,7 @@ def n2_pair_bracket(*, log: Callable[[str], None] = print) -> pd.DataFrame:
     Reads ``results/exp_sweep_n2.csv.gz`` -- Phase 5's committed grid over the ``n = 2``
     simplex, three capacities per pair.
     """
-    path = RESULTS / "exp_sweep_n2.csv.gz"
+    path = RESULTS / f"{prefix}exp_sweep_n2.csv.gz"
     if not path.exists():
         log(f"    no {path.name}; skipping the measured-pair bracket "
             f"(run python -m src.experiments --all first)")
@@ -607,6 +620,7 @@ def n2_pair_bracket(*, log: Callable[[str], None] = print) -> pd.DataFrame:
 
 
 def part_beta(*, rng: np.random.Generator, quick: bool = False,
+              geom: Geometry | None = None,
               log: Callable[[str], None] = print) -> dict[str, pd.DataFrame]:
     """Part (b): the ``n = 2`` ceiling curve, its solver checks, and the pair bracket."""
     log("  (b) why beta sets the magnitude: the n = 2 closed forms")
@@ -663,12 +677,13 @@ def part_beta(*, rng: np.random.Generator, quick: bool = False,
             f"1/[(1-b)(2-b)] = {close['exponent_gap']:.2f}, "
             f"L_max = {100 * close['loss_max']:.2f}%")
 
-    marks = fitted_exponents()
+    geom = geom or geometry_for()
+    marks = fitted_exponents(geom.dataset)
     log(f"    fitted exponents: {len(marks)} admissible, beta from {marks['beta'].min():.4f} "
         f"to {marks['beta'].max():.4f}; the n = 2 ceiling at the largest is "
         f"{100 * marks['n2_ceiling'].max():.2f}%")
 
-    pairs = n2_pair_bracket(log=log)
+    pairs = n2_pair_bracket(prefix=geom.prefix, log=log)
     if len(pairs):
         log(f"    measured n = 2 pairs: {len(pairs)} pairs, "
             f"{int((~pairs['inside_bracket']).sum())} outside the closed-form bracket; "
@@ -707,18 +722,32 @@ def headroom_ceiling(frame: pd.DataFrame, n: int, beta_cap: float,
     return float(common["loss"].max()) if len(common) else float("nan")
 
 
-def gap_rows(*, quick: bool = False, log: Callable[[str], None] = print) -> list[dict]:
-    """The four deficits, per instance type, from the committed artifacts.
+def gap_rows(*, quick: bool = False, prefix: str = "",
+             log: Callable[[str], None] = print) -> list[dict]:
+    """The four deficits, per hardware configuration, from the committed artifacts.
 
     The pieces are defined in the module docstring. Each row carries them separately plus
     their sum, which must equal ``0.25 - L_found`` by construction -- ``residual`` is that
     identity's residual and is there so an arithmetic slip cannot hide.
+
+    ``prefix`` selects the dataset's headroom artifact. The ``family_ceiling`` rows are
+    **not** re-run per dataset -- with ``beta`` free that search is a property of the
+    valuation family, not of any data -- so when the dataset's own artifact has none, the
+    fallback ``M(n, beta)`` lookup reads Scout's. That is a shared row, not a borrowed
+    one.
     """
-    path = RESULTS / "exp_headroom.csv"
+    path = RESULTS / f"{prefix}exp_headroom.csv"
     headroom = pd.read_csv(path) if path.exists() else pd.DataFrame()
     if not len(headroom):
         log(f"    no {path.name}; run python -m src.headroom --all first")
         return []
+    if not (headroom["search"] == "family_ceiling").any():
+        shared = RESULTS / "exp_headroom.csv"
+        if shared.exists():
+            base = pd.read_csv(shared)
+            headroom = pd.concat(
+                [headroom, base[base["search"] == "family_ceiling"]],
+                ignore_index=True, sort=False)
     fitted = headroom[headroom["search"] == "fitted_vectors"]
     rows = []
     for _, r in fitted.iterrows():
@@ -749,11 +778,13 @@ def gap_rows(*, quick: bool = False, log: Callable[[str], None] = print) -> list
 
 
 def part_gap(*, rng: np.random.Generator, quick: bool = False,
+             geom: Geometry | None = None,
              log: Callable[[str], None] = print) -> dict[str, pd.DataFrame]:
     """Part (c): the decomposition of the distance from the largest loss found to 25%."""
     log("  (c) the gap to 25%, decomposed into an n deficit, a beta deficit, "
         "a beta-spread deficit and what the search missed")
-    frame = pd.DataFrame(gap_rows(quick=quick, log=log))
+    geom = geom or geometry_for()
+    frame = pd.DataFrame(gap_rows(quick=quick, prefix=geom.prefix, log=log))
     if not len(frame):
         return {"exp_analysis_gap": frame}
     frame = frame.sort_values("loss_found", ascending=False, ignore_index=True)
@@ -792,19 +823,28 @@ _PARTS: dict[str, Callable] = {
 }
 
 
-def run_all(parts: Sequence[str] = PART_NAMES, *, seed: int = SEED, quick: bool = False,
+def run_all(parts: Sequence[str] = PART_NAMES, *, seed: int = SEED,
+            dataset: str = DEFAULT_DATASET, quick: bool = False,
             write: bool = True, log: Callable[[str], None] = print
             ) -> dict[str, pd.DataFrame]:
-    """Run the requested parts, write one CSV each, return the frames."""
+    """Run the requested parts, write one CSV each, return the frames.
+
+    ``dataset`` selects one of :data:`src.experiments.DATASETS`. Scout is the default and
+    writes the Phase 6 artifacts under their original names; another dataset writes under
+    its prefix, so no Phase 6 CSV is overwritten by a Phase 7 run.
+    """
+    geom = geometry_for(dataset)
     log("Phase 6, step 26 -- analysis: why the loss is where it is")
-    log(f"  seed {seed}{'  [QUICK MODE: coarse grids]' if quick else ''}; "
-        f"synthetic users at r = {R_REF:g}, C = n x {CAPACITY_PER_USER:g}")
+    log(f"  dataset {dataset}; seed {seed}"
+        f"{'  [QUICK MODE: coarse grids]' if quick else ''}; "
+        f"synthetic users at r = {geom.r_ref:g}, C = n x {geom.capacity_per_user:g}")
     log("")
 
     out: dict[str, pd.DataFrame] = {}
     for name in parts:
         t0 = time.perf_counter()
-        out.update(_PARTS[name](rng=part_rng(name, seed), quick=quick, log=log))
+        out.update(_PARTS[name](rng=part_rng(name, seed), quick=quick, geom=geom,
+                                log=log))
         log(f"    -> {time.perf_counter() - t0:.1f}s")
         log("")
 
@@ -814,7 +854,7 @@ def run_all(parts: Sequence[str] = PART_NAMES, *, seed: int = SEED, quick: bool 
             if not len(frame):
                 log(f"  skipped results/{name}.csv (empty)")
                 continue
-            path = RESULTS / f"{name}.csv"
+            path = RESULTS / f"{geom.prefix}{name}.csv"
             frame.to_csv(path, index=False, float_format="%.10g")
             log(f"  wrote results/{path.name} ({len(frame)} rows, "
                 f"{path.stat().st_size / 1024:.0f} KB)")
@@ -827,6 +867,8 @@ def main() -> None:
     ap.add_argument("--part", action="append", default=[], choices=PART_NAMES,
                     help="run only this part (repeatable)")
     ap.add_argument("--list", action="store_true", help="list the part names and exit")
+    ap.add_argument("--dataset", default=DEFAULT_DATASET, choices=sorted(DATASETS),
+                    help=f"which measured dataset to analyse (default: {DEFAULT_DATASET})")
     ap.add_argument("--seed", type=int, default=SEED)
     ap.add_argument("--quick", action="store_true",
                     help="coarse grids (smoke test, not for reported results)")
@@ -847,13 +889,15 @@ def main() -> None:
         lines.append(msg)
 
     t0 = time.perf_counter()
-    run_all(parts, seed=args.seed, quick=args.quick, write=not args.no_write, log=log)
+    run_all(parts, seed=args.seed, dataset=args.dataset, quick=args.quick,
+            write=not args.no_write, log=log)
     log("")
     log(f"total wall clock: {time.perf_counter() - t0:.1f}s")
     if not args.no_write:
         RESULTS.mkdir(exist_ok=True)
-        (RESULTS / "analysis_log.txt").write_text("\n".join(lines) + "\n")
-        print("\nWrote results/analysis_log.txt")
+        name = f"{DATASETS[args.dataset][2]}analysis_log.txt"
+        (RESULTS / name).write_text("\n".join(lines) + "\n")
+        print(f"\nWrote results/{name}")
 
 
 if __name__ == "__main__":

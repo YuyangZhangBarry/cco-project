@@ -1,5 +1,7 @@
-# Raw Scout download (re-fetchable; see README.md "Data")
+# Raw dataset downloads (all re-fetchable; see README.md "Data")
 data/scout/
+data/c3o/
+data/spec_mpi2007/
 
 # Python
 .venv/

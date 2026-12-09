@@ -1,0 +1,89 @@
+Phase 7b -- SPEC MPI2007: power-law fits for 832 eligible profiles across 64 series
+Source: https://www.spec.org/mpi2007/results/ (see data/spec_mpi2007/manifest.csv for every result id)
+Reference count rule: r_i = min(X_i); iterations collapsed by median
+
+== Inventory ==
+  results cached               427
+  skipped while parsing      {'invalid': 19, 'no_runs': 0, 'no_suite': 0, 'no_ranks': 0}
+  timed iterations           15821
+  rows off `Base Ranks Run`      0
+  benchmarks                    13
+  series (hardware+stack)      123
+  candidate profiles          1599
+  eligible (>= 3 counts)      832
+  rank counts observed       8 .. 800
+  iterations per rank count  2-9
+  run-time CV across them    median 0.00301  max 1.73204
+
+== Series, by number of admissible users then rank span ==
+                                       vm_type datasize  n_profiles  n_admissible  n_rank_counts  min_ranks  max_ranks  beta_median  beta_max  r2_median
+             Cray-XC30-Intel-Xeon-E5-2697-v2#1     mref          13            13              7         12        768       0.6834    0.9212     0.9697
+     SGI-ICE-X-Intel-Xeon-E5-2690-v2-3.0-GHz#2     mref          13            13              7         20        800        0.858     0.985     0.9852
+     SGI-ICE-X-Intel-Xeon-E5-2690-v3-2.6-GHz#1     mref          13            13              7         24        800       0.8679    0.9449     0.9823
+NEC-HPC1812Rg-2-Intel-Xeon-E5-2650-v4-2.20-G#1     mref          13            13              6         24        768       0.7534    0.9564     0.9587
+Endeavor-Intel-Xeon-E5-2670-2.60-GHz-DDR3-13#1     mref          13            12              7         16        768       0.8276    0.9443     0.9868
+Endeavor-Intel-Xeon-E5-2670-2.60-GHz-DDR3-13#2     mref          13            12              7         16        768       0.8213    0.9352     0.9871
+         Big-Red-II-AMD-Opteron-6380-2.5-GHz#1     mref          13            12              6         16        512       0.8195    0.9547      0.997
+SGI-Altix-ICE-8400EX-AMD-Opteron-6180-SE-2.5#1     mref          13            12              6         24        768        0.851    0.9886     0.9911
+SGI-Altix-ICE-8400EX-Intel-Xeon-X5680-3.33-G#1     mref          13            12              6         24        768       0.8574    0.9979     0.9889
+SGI-Rackable-C2112-4RP4-Intel-Xeon-E5-2697-v#1     mref          13            12              6         24        768       0.8664    0.9473     0.9857
+Endeavor-Intel-Xeon-E5-2697-v2-2.70-GHz-DDR3#2     mref          13            12              5         24        768       0.8328    0.9254     0.9806
+Endeavor-Intel-Xeon-X5560-2.80-GHz-DDR3-1333#1     mref          13            12              5         16        256       0.8449    0.9655     0.9954
+Endeavor-Intel-Xeon-X5560-2.80-GHz-DDR3-1333#3     mref          13            12              5         16        256        0.845    0.9612     0.9951
+Endeavor-Intel-Xeon-X5560-2.80-GHz-SMT-off-T#1     mref          13            12              5         16        256       0.8495    0.9526     0.9962
+Endeavor-Intel-Xeon-X5560-2.80-GHz-SMT-off-T#2     mref          13            12              5         16        256       0.8459    0.9451      0.996
+System-x3550-M2-Intel-Xeon-X5570-2.93-GHz-SM#1     mref          13            12              5          8        128       0.8536    0.9267     0.9937
+Endeavor-Intel-Xeon-E7-4890-v2-2.80-GHz-DDR3#1     mref          13            12              4         60        480       0.7572    0.9742     0.9911
+Endeavor-Intel-Xeon-X5670-2.93-GHz-DDR3-1333#1     mref          13            12              4         24        192       0.8954     0.966     0.9979
+Intel-Server-System-S9248WK1HLC-Intel-Xeon-9#1     mref          13            12              4         96        768       0.7473    0.9304     0.9821
+Endeavor-Intel-Xeon-E5-2697-v2-2.70-GHz-DDR3#4     mref          13            12              3         24        192        0.875     0.989     0.9985
+     ThinkSystem-SR665-AMD-EPYC-7H12-2.6-GHz#1     mref          13            12              6        128        768       0.6113    0.8865     0.9059
+Endeavor-Intel-Xeon-X5670-2.93-GHz-DDR3-1333#3     mref          13            11              7         12        504       0.8783     0.979     0.9982
+SGI-Altix-ICE-8400EX-Intel-Xeon-X5690-3.46-G#1     mref          13            11              6         24        768       0.8508    0.9702     0.9958
+SGI-Altix-ICE-8200EX-Intel-Xeon-X5570-2.93-G#3     mref          13            11              5         16        512       0.8565    0.9658     0.9969
+ AMD-Emerald-Cluster-AMD-Opteron-CPUs-QLogic#1     mref          13            11              5         32        512       0.7691    0.9869     0.9842
+  ... 39 further series in results/spec_series_summary.csv
+
+== Recommended series for Phase 7b's experiments ==
+  Cray-XC30-Intel-Xeon-E5-2697-v2#1  (mref)
+  13 admissible users of 13 benchmarks, ranks 12-768 (7 counts, span 64x)
+  beta median 0.6834, max 0.9212, R^2 median 0.9697
+  Criterion, as in Phase 1: admissible users first, then the widest measured
+  range -- the second is what the extrapolation-free loss is measured over.
+
+== Admissibility: is beta_i in (0, 1)? ==
+  admissible    673 / 832
+  excluded      159  (beta outside (0,1))
+    of which beta >= 1 (superlinear): 144
+    Real, not noise: fewer ranks means more memory and cache per rank, so
+    some applications beat linear scaling. Excluded because v would not be
+    concave -- the same rule Phase 2 applied to lr/spark/huge.
+    steepest excluded:
+                                       vm_type    workload  beta     r2
+QLogic-Benchmark-Cluster-with-TeamHPC-comput#1      137.lu 1.597 0.9633
+QLogic-Benchmark-Cluster-with-TeamHPC-comput#1 130.socorro 1.521 0.9935
+    SGI-ICE-XA-Intel-Xeon-E5-2690-v4-2.6-GHz#1    115.fds4 1.405 0.9682
+          Atlantis-Intel-Xeon-X5482-3.20-GHz#1      137.lu 1.389 0.9745
+                        HP-ProLiant-DL160-G5#1    115.fds4 1.375 0.9936
+
+== Where beta sits, against Scout ==
+  beta deciles (admissible): p10=0.394  p25=0.638  p50=0.847  p75=0.924  p90=0.961  p100=0.999
+  fraction with beta > 0.90:  0.333
+  fraction with beta > 0.95:  0.147
+  For comparison, Scout r4.large: 11 admissible fits, beta median 0.741,
+  max 0.856 (results/fit_diagnostics.csv). Phase 6 attributed 2.79 of the
+  7.22 remaining points to beta being bounded away from 1 -- this is the
+  dataset that tests what happens when it is not.
+  R^2            median 0.9930   min 0.0001
+  RMSE (log)     median 0.0590   max 0.4631
+
+== What the iterations say about beta ==
+  OLS stderr       median 0.0387
+  bootstrap stderr median 0.0022  (2000 resamples of the iterations)
+  ratio boot/OLS   median 0.068
+  See src/replicates.py: below 1 means Phase 2's fit error was mostly the
+  power law being approximate, not the measurement being noisy.
+
+== Departures from monotonicity/concavity in the RAW data ==
+  raw monotonically increasing: 683 / 832 profiles
+  raw concave:                  329 / 832 profiles

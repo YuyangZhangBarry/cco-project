@@ -1,0 +1,197 @@
+Phase 5 -- experiments on spec_mpi2007/Cray-XC30-Intel-Xeon-E5-2697-v2#1: 12 admissible workload profiles, baseline C = 144 (= n x median r_i, so the equal split is 12 nodes/user)
+  seed 20261206
+  capped from 13 admissible profiles to 12 by stratified_subset (see MAX_USERS): beta spans [0.3479, 0.9212], full set [0.3479, 0.9212]
+  observed node counts: [12, 24, 48, 96, 192, 384, 768]
+
+  baseline                         7 instances      0.5s  max L = 0.051436  full-verified 7  failures 0
+  symmetric                       48 instances      1.1s  max L = 0.000000  full-verified 48  failures 0
+      step 20 sanity: max |L| over 48 symmetric instances = 4.663e-15 (expected 0)
+  simplex_n2                   13134 instances     26.7s  max L = 0.147566  full-verified 263  failures 0
+      refine simplex_n2: L 0.147566 -> 0.147566 (28 evals, n_eff 2/2)
+  simplex_n3                   23100 instances     63.7s  max L = 0.162411  full-verified 462  failures 0
+      refine simplex_n3: L 0.162411 -> 0.165287 (98 evals, n_eff 3/3)
+  simplex_n3_fine               2162 instances      6.0s  max L = 0.165147  full-verified 43  failures 0
+      fine heatmap triples: max-loss '129.tera_tf/mpi/mref;137.lu/mpi/mref;122.tachyon/mpi/mref', typical '113.GemsFDTD/mpi/mref;126.lammps/mpi/mref;137.lu/mpi/mref'
+  dirichlet                     2000 instances     16.2s  max L = 0.157277  full-verified 40  failures 0
+      refine dirichlet[all]: L 0.157277 -> 0.170899 (2073 evals, n_eff 11/12)
+      Cray-XC30-Intel-Xeon-E5-2697-v2#1: capping 13 admissible profiles to 12
+      NEC-HPC1812Rg-2-Intel-Xeon-E5-2650-v4-2.20-G#1: capping 13 admissible profiles to 12
+      SGI-ICE-X-Intel-Xeon-E5-2690-v2-3.0-GHz#2: capping 13 admissible profiles to 12
+      SGI-ICE-X-Intel-Xeon-E5-2690-v3-2.6-GHz#1: capping 13 admissible profiles to 12
+  vm_type                      19200 instances    139.8s  max L = 0.197159  full-verified 384  failures 1104
+  *** 1104 instance(s) FAILED verification in sweep 'vm_type':
+      n=11 C=352 L=nan a=[1.50385859e-06;0.178108164;0.237181156;0.252005418;0.01035786;0.0202081193;0.0140451327;0.224759023;0.00469981752;0.0525717829;0.00606202269] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=11 C=352 L=0.0705762 a=[4.7230396e-06;0.0340602726;0.00210493692;1.46671242e-07;0.186419494;0.603045952;4.86774801e-05;0.0231029207;0.0800849691;0.0711208573;7.05040609e-06] failed: opt_positive|kkt_stationarity
+      n=11 C=352 L=0.113986 a=[5.59277907e-06;0.00253956382;0.000627938688;0.093060576;0.0375107095;2.73073175e-05;0.164142965;0.481454651;0.000178655624;0.198985407;0.0214666335] failed: opt_positive|kkt_stationarity|ne_foc
+      n=11 C=352 L=nan a=[7.11436494e-08;0.0273418623;0.0576876166;0.0692034446;0.00248103813;0.303325234;0.101987695;0.0268370028;0.00765315612;0.298152692;0.105330188] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=11 C=352 L=nan a=[1.70737397e-07;0.321113567;0.225424317;0.000241864677;0.00537535061;0.00177735938;0.0733161818;0.0119340931;0.229721715;0.100287722;0.0308076589] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=11 C=352 L=nan a=[1.37569594e-09;0.00181290766;0.212823336;0.199518727;0.00196456923;0.000671820782;4.39888406e-07;0.118486428;1.39451714e-05;0.461697795;0.00301002935] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=11 C=352 L=nan a=[3.17963366e-07;0.647523258;0.00913078165;0.121121111;0.00685727355;5.8363914e-07;0.00335916895;0.205625642;0.00607861636;3.09786228e-06;0.00030014954] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=11 C=352 L=0.0687082 a=[2.65463633e-05;6.91999569e-05;0.150904416;0.680098177;0.0936122555;0.0380888869;0.00271846951;0.0263215289;0.00145218896;0.00670827124;5.98967234e-08] failed: opt_positive|kkt_stationarity
+      n=11 C=352 L=0.0692099 a=[3.83802418e-06;0.0334631287;0.00880708768;6.63391366e-06;0.00319005459;2.34698832e-05;0.0174376906;0.875392154;0.0592321373;0.00243162276;1.21823971e-05] failed: opt_positive|kkt_stationarity
+      n=11 C=352 L=0.146489 a=[0.143058973;0.493514585;0.00284030561;0.0257722644;0.000445794072;0.00563317452;0.0181698773;0.0158584892;8.37257018e-05;0.29462281;9.99999999e-10] failed: kkt_stationarity
+      ... and 1094 more (all rows are in the CSV)
+      refine vm_type[AMD-Emerald-Cluster-AMD-Opteron-CPUs-QLogic#1]: L 0.184142 -> 0.195518 (3000 evals, n_eff 11/11)
+      refine vm_type[Atlantis-Intel-Xeon-X5482-3.20-GHz#1]: L 0.185294 -> 0.198741 (863 evals, n_eff 8/8)
+      refine vm_type[Big-Red-II-AMD-Opteron-6380-2.5-GHz#1]: L 0.177964 -> 0.182028 (1637 evals, n_eff 10/12, hit weight cap)
+      refine vm_type[Cray-XC30-Intel-Xeon-E5-2697-v2#1]: L 0.156880 -> 0.161649 (1411 evals, n_eff 4/12, hit weight cap)
+      refine vm_type[Discovery-Intel-Xeon-E7-4870-2.40-GHz-DDR3-1#1]: L 0.182198 -> 0.193067 (1422 evals, n_eff 6/11, hit weight cap)
+      refine vm_type[Discovery-Intel-Xeon-E7-8837-2.67-GHz-DDR3-1#1]: L 0.195975 -> 0.219957 (2552 evals, n_eff 11/11)
+      refine vm_type[Discovery-Intel-Xeon-X7560-2.27-GHz-DDR3-106#1]: L 0.174226 -> 0.193661 (1248 evals, n_eff 8/9)
+      refine vm_type[Endeavor-Intel-Xeon-E5-2670-2.60-GHz-DDR3-13#1]: L 0.175170 -> 0.192651 (3000 evals, n_eff 9/12, hit weight cap)
+      refine vm_type[Endeavor-Intel-Xeon-E5-2670-2.60-GHz-DDR3-13#2]: L 0.175589 -> 0.190359 (3000 evals, n_eff 12/12)
+      refine vm_type[Endeavor-Intel-Xeon-E5-2670-2.60-GHz-DDR3-16#1]: L 0.175333 -> 0.202967 (2203 evals, n_eff 7/10, hit weight cap)
+      refine vm_type[Endeavor-Intel-Xeon-E5-2670-2.60-GHz-DDR3-16#2]: L 0.181841 -> 0.192213 (1263 evals, n_eff 10/10)
+      refine vm_type[Endeavor-Intel-Xeon-E5-2697-v2-2.70-GHz-DDR3#2]: L 0.169476 -> 0.175628 (2873 evals, n_eff 7/12, hit weight cap)
+      refine vm_type[Endeavor-Intel-Xeon-E5-2697-v2-2.70-GHz-DDR3#4]: L 0.188395 -> 0.202610 (1580 evals, n_eff 10/12, hit weight cap)
+      refine vm_type[Endeavor-Intel-Xeon-E5-2697-v3-2.60-GHz-DDR4#1]: L 0.180971 -> 0.203406 (3000 evals, n_eff 11/11)
+      refine vm_type[Endeavor-Intel-Xeon-E5-2697-v3-2.60-GHz-DDR4#2]: L 0.186050 -> 0.211493 (3000 evals, n_eff 9/11)
+      refine vm_type[Endeavor-Intel-Xeon-E5462-2.80-GHz#1]: L 0.185311 -> 0.205725 (2700 evals, n_eff 9/9)
+      refine vm_type[Endeavor-Intel-Xeon-E7-4890-v2-2.80-GHz-DDR3#1]: L 0.166696 -> 0.191563 (2434 evals, n_eff 6/12, hit weight cap)
+      refine vm_type[Endeavor-Intel-Xeon-E7-8890-v3-2.50-GHz-DDR4#1]: L 0.155835 -> 0.165225 (2063 evals, n_eff 6/10, hit weight cap)
+      refine vm_type[Endeavor-Intel-Xeon-E7-8890-v3-2.50-GHz-DDR4#2]: L 0.154741 -> 0.164365 (3000 evals, n_eff 8/10)
+      refine vm_type[Endeavor-Intel-Xeon-Gold-6148-2.40-GHz-DDR4#1]: L 0.161645 -> 0.182322 (2101 evals, n_eff 6/11, hit weight cap)
+      refine vm_type[Endeavor-Intel-Xeon-X5560-2.80-GHz-DDR3-1333#1]: L 0.169944 -> 0.190835 (3000 evals, n_eff 10/12, hit weight cap)
+      refine vm_type[Endeavor-Intel-Xeon-X5560-2.80-GHz-DDR3-1333#3]: L 0.170886 -> 0.196242 (3000 evals, n_eff 10/12)
+      refine vm_type[Endeavor-Intel-Xeon-X5560-2.80-GHz-SMT-off-T#1]: L 0.179402 -> 0.194655 (3000 evals, n_eff 12/12)
+      refine vm_type[Endeavor-Intel-Xeon-X5560-2.80-GHz-SMT-off-T#2]: L 0.181399 -> 0.191393 (3000 evals, n_eff 11/12)
+      refine vm_type[Endeavor-Intel-Xeon-X5670-2.93-GHz-DDR3-1333#1]: L 0.186178 -> 0.201519 (2447 evals, n_eff 11/12)
+      refine vm_type[Endeavor-Intel-Xeon-X5670-2.93-GHz-DDR3-1333#3]: L 0.190520 -> 0.202230 (2983 evals, n_eff 7/11, hit weight cap)
+      refine vm_type[GW2000h-GW170hq-Intel-Xeon-X5570-2.93-GHz#1]: L 0.183243 -> 0.206262 (982 evals, n_eff 6/6)
+      refine vm_type[GW2000h-GW170hq-Intel-Xeon-X5570-2.93-Ghz#1]: L 0.193118 -> 0.211734 (2140 evals, n_eff 10/10)
+      refine vm_type[HP-ProLiant-DL160-G5#1]: L 0.166796 -> 0.182682 (2195 evals, n_eff 9/10)
+      refine vm_type[Intel-Server-System-S9248WK1HLC-Intel-Xeon-9#1]: L 0.163361 -> 0.179958 (3000 evals, n_eff 10/12)
+      refine vm_type[Mason-Intel-Xeon-L7555-base-frequency-1.87-G#1]: L 0.157521 -> 0.178082 (1088 evals, n_eff 5/11, hit weight cap)
+      refine vm_type[NEC-HPC1812Rg-2-Intel-Xeon-E5-2650-v4-2.20-G#1]: L 0.167869 -> 0.193110 (1360 evals, n_eff 12/12)
+      refine vm_type[QDR-Benchmark-Cluster-QLogic-TrueScale-Infin#1]: L 0.182453 -> 0.205007 (2475 evals, n_eff 10/11, hit weight cap)
+      refine vm_type[QLogic-Benchmark-Cluster-with-TeamHPC-comput#1]: L 0.180905 -> 0.188236 (419 evals, n_eff 6/7)
+      refine vm_type[SGI-8600-Intel-Xeon-Gold-6148-2.40-GHz#1]: L 0.182334 -> 0.195429 (2818 evals, n_eff 11/11)
+      refine vm_type[SGI-Altix-4700-Bandwidth-System-Itanium-2-Pr#1]: L 0.180431 -> 0.209955 (3000 evals, n_eff 9/10, hit weight cap)
+      refine vm_type[SGI-Altix-ICE-8200EX-Intel-Xeon-X5472-3.00-G#1]: L 0.182003 -> 0.192392 (2015 evals, n_eff 6/9, hit weight cap)
+      refine vm_type[SGI-Altix-ICE-8200EX-Intel-Xeon-X5570-2.93-G#1]: L 0.175013 -> 0.199233 (2163 evals, n_eff 9/9)
+      refine vm_type[SGI-Altix-ICE-8200EX-Intel-Xeon-X5570-2.93-G#3]: L 0.175133 -> 0.200414 (3000 evals, n_eff 10/11, hit weight cap)
+      refine vm_type[SGI-Altix-ICE-8200EX-Intel-Xeon-X5570-2.93-G#4]: L 0.190495 -> 0.207101 (2700 evals, n_eff 8/9, hit weight cap)
+      refine vm_type[SGI-Altix-ICE-8200EX-Xeon-Processor-X5472-3G#1]: L 0.184621 -> 0.203884 (2296 evals, n_eff 7/8, hit weight cap)
+      refine vm_type[SGI-Altix-ICE-8400EX-AMD-Opteron-6180-SE-2.5#1]: L 0.177174 -> 0.193514 (1751 evals, n_eff 9/12)
+      refine vm_type[SGI-Altix-ICE-8400EX-AMD-Opteron-6282-SE-2.6#1]: L 0.170882 -> 0.187681 (3000 evals, n_eff 10/11)
+      refine vm_type[SGI-Altix-ICE-8400EX-Intel-Xeon-X5680-3.33-G#1]: L 0.181786 -> 0.206619 (3000 evals, n_eff 9/12)
+      refine vm_type[SGI-Altix-ICE-8400EX-Intel-Xeon-X5690-3.46-G#1]: L 0.171848 -> 0.196306 (1841 evals, n_eff 5/11, hit weight cap)
+      refine vm_type[SGI-ICE-X-Intel-Xeon-E5-2690-v2-3.0-GHz#2]: L 0.184879 -> 0.203771 (2688 evals, n_eff 6/12, hit weight cap)
+      refine vm_type[SGI-ICE-X-Intel-Xeon-E5-2690-v3-2.6-GHz#1]: L 0.179198 -> 0.193451 (3000 evals, n_eff 6/12, hit weight cap)
+      refine vm_type[SGI-ICE-XA-Intel-Xeon-E5-2690-v4-2.6-GHz#1]: L 0.093063 -> 0.097317 (118 evals, n_eff 4/4)
+      refine vm_type[SGI-Rackable-C2005-TY3-Intel-Xeon-X5687-3.60#1]: L 0.197159 -> 0.210284 (2833 evals, n_eff 10/10)
+      refine vm_type[SGI-Rackable-C2112-4GP3-Intel-Xeon-E5-2699-v#1]: L 0.169955 -> 0.171288 (1081 evals, n_eff 5/7, hit weight cap)
+      refine vm_type[SGI-Rackable-C2112-4RP4-Intel-Xeon-E5-2697-v#1]: L 0.172017 -> 0.193781 (3000 evals, n_eff 12/12)
+      refine vm_type[SGI-Rackable-C2112-4TY14-Intel-Xeon-X5675-3.#1]: L 0.177457 -> 0.205341 (2468 evals, n_eff 10/11, hit weight cap)
+      refine vm_type[System-x3550-M2-Intel-Xeon-X5570-2.93-GHz-SM#1]: L 0.172359 -> 0.185514 (2691 evals, n_eff 12/12)
+      refine vm_type[ThinkSystem-SR650-Intel-Xeon-Platinum-8280-C#1]: L 0.178495 -> 0.198660 (3000 evals, n_eff 8/11, hit weight cap)
+      refine vm_type[ThinkSystem-SR665-AMD-EPYC-7763-2.45-GHz#1]: L 0.087679 -> 0.089994 (934 evals, n_eff 4/9)
+      refine vm_type[ThinkSystem-SR665-AMD-EPYC-7H12-2.6-GHz#1]: L 0.134963 -> 0.143245 (3000 evals, n_eff 11/12, hit weight cap)
+      refine vm_type[ThinkSystem-SR860-V2-Intel-Xeon-Platinum-838#2]: L 0.180180 -> 0.190640 (2016 evals, n_eff 8/10)
+      refine vm_type[ThinkSystem-SR950-Intel-Xeon-Platinum-8180-C#1]: L 0.180474 -> 0.194784 (3000 evals, n_eff 11/11)
+      refine vm_type[ThinkSystem-SR950-Intel-Xeon-Platinum-8280L#1]: L 0.176087 -> 0.192737 (2336 evals, n_eff 5/10, hit weight cap)
+      refine vm_type[U.-of-Cambridge-HPC-Cluster-Darwin-QLogic-In#1]: L 0.169390 -> 0.193019 (2700 evals, n_eff 7/9, hit weight cap)
+      refine vm_type[iDP-Intel-Xeon-L5420-2.50-GHz#1]: L 0.168517 -> 0.187472 (1137 evals, n_eff 5/9, hit weight cap)
+      refine vm_type[iDP-Intel-Xeon-L5420-2.50-GHz#2]: L 0.185483 -> 0.200144 (3000 evals, n_eff 9/10)
+      refine vm_type[iDP-Intel-Xeon-L5420-2.50-GHz#3]: L 0.173015 -> 0.187198 (872 evals, n_eff 5/9, hit weight cap)
+      refine vm_type[iDP-Intel-Xeon-L5420-2.50-GHz#4]: L 0.175244 -> 0.189431 (1335 evals, n_eff 8/10, hit weight cap)
+  n_users                       9650 instances     46.3s  max L = 0.160929  full-verified 193  failures 0
+      refine n_users[2]: L 0.134311 -> 0.135213 (32 evals, n_eff 2/2)
+      refine n_users[3]: L 0.136738 -> 0.138091 (138 evals, n_eff 3/3)
+      refine n_users[4]: L 0.159142 -> 0.161914 (396 evals, n_eff 3/4)
+      refine n_users[5]: L 0.158475 -> 0.167450 (209 evals, n_eff 5/5)
+      refine n_users[6]: L 0.152532 -> 0.155772 (540 evals, n_eff 6/6)
+      refine n_users[7]: L 0.159092 -> 0.167701 (1363 evals, n_eff 5/7, hit weight cap)
+      refine n_users[8]: L 0.156475 -> 0.165781 (1034 evals, n_eff 4/8, hit weight cap)
+      refine n_users[9]: L 0.154597 -> 0.161944 (762 evals, n_eff 4/9, hit weight cap)
+      refine n_users[10]: L 0.160929 -> 0.168437 (1269 evals, n_eff 7/10)
+      refine n_users[11]: L 0.154146 -> 0.170203 (1224 evals, n_eff 4/11, hit weight cap)
+      refine n_users[12]: L 0.141571 -> 0.158951 (1859 evals, n_eff 4/12, hit weight cap)
+  capacity                        90 instances      5.1s  max L = 0.170899  full-verified 90  failures 0
+      L vs C at equal_weights: [0.009087, 0.051436] over C in [144, 9216]  (spread 4.23e-02)
+      L vs C at max_loss_all: [0.157605, 0.170899] over C in [144, 9216]  (spread 1.33e-02)
+      extrapolation-free rows among the weight sweeps: 0
+  extrapolation_search         21281 instances    103.9s  max L = 0.168049  full-verified 426  failures 0
+      search: 11287 / 21281 instances kept every share inside the observed ranges, max L = 0.104721
+      refine extrapolation_search[2]: L 0.104721 -> 0.104807 (78 evals, n_eff 2/2, inside observed ranges)
+      refine extrapolation_search[3]: L 0.089473 -> 0.092040 (384 evals, n_eff 3/3, inside observed ranges)
+      refine extrapolation_search[4]: L 0.072577 -> 0.078705 (339 evals, n_eff 4/4, inside observed ranges)
+      refine extrapolation_search[5]: L 0.055398 -> 0.075275 (1026 evals, n_eff 5/5, inside observed ranges)
+      refine extrapolation_search[6]: L 0.066007 -> 0.069267 (1200 evals, n_eff 6/6, inside observed ranges)
+      refine extrapolation_search[7]: L 0.034195 -> 0.052611 (1252 evals, n_eff 7/7, STILL EXTRAPOLATING (coverage 0.86))
+      refine extrapolation_search[8]: L 0.028340 -> 0.072076 (2400 evals, n_eff 8/8, inside observed ranges)
+      refine extrapolation_search[9]: L 0.022785 -> 0.053558 (2700 evals, n_eff 9/9, STILL EXTRAPOLATING (coverage 0.89))
+      refine extrapolation_search[10]: L 0.020805 -> 0.052678 (2636 evals, n_eff 10/10, inside observed ranges)
+      refine extrapolation_search[11]: L 0.017649 -> 0.048088 (3000 evals, n_eff 11/11, inside observed ranges)
+      refine extrapolation_search[12]: L 0.009060 -> 0.034051 (3000 evals, n_eff 12/12, inside observed ranges)
+
+== Summary: largest loss found per sweep, against the 25% benchmark ==
+                       sweep  instances    max_loss  max_loss_pct  median_loss  max_loss_over_benchmark  verification_failures  argmax_n  argmax_coverage_both
+                    baseline          7   0.0514364       5.14364    0.0385089                 0.205745                      0        12              0.416667
+                   symmetric         48 1.22125e-15   1.22125e-13 -1.11022e-16              4.88498e-15                      0         5                     0
+                  simplex_n2      13134    0.147566       14.7566    0.0479645                 0.590263                      0         2                   0.5
+                  simplex_n3      23100    0.162411       16.2411    0.0479703                 0.649644                      0         3              0.333333
+             simplex_n3_fine       2162    0.165147       16.5147    0.0753614                 0.660586                      0         3              0.333333
+                   dirichlet       2000    0.157277       15.7277    0.0435474                 0.629108                      0        12             0.0833333
+                     vm_type      19200    0.197159       19.7159    0.0902441                 0.788635                   1104        10                     0
+                     n_users       9650    0.160929       16.0929    0.0506113                 0.643717                      0        10                   0.1
+                    capacity         90    0.170899       17.0899      0.10452                 0.683598                      0        12             0.0833333
+        extrapolation_search      21281    0.168049       16.8049    0.0148394                 0.672195                      0        11                     0
+           dirichlet:refined          1    0.170899       17.0899     0.170899                 0.683598                      0        12             0.0833333
+extrapolation_search:refined         11    0.104807       10.4807    0.0692666                 0.419229                      0         2                     1
+             n_users:refined         11    0.170203       17.0203     0.161944                 0.680813                      0        11             0.0909091
+          simplex_n2:refined          1    0.147566       14.7566     0.147566                 0.590263                      0         2                   0.5
+          simplex_n3:refined          1    0.165287       16.5287     0.165287                 0.661148                      0         3              0.333333
+             vm_type:refined         64    0.219957       21.9957     0.193483                 0.879827                      0        11                     0
+
+  instances evaluated           90761
+  verification failures         1104
+  all losses within [0, 0.25]  True
+
+== Headline: efficiency loss against the 25% Johari-Tsitsiklis benchmark ==
+  baseline_equal_weights     L = 0.009087 =   0.91%  ( 3.6% of the benchmark)  over 1 instance(s)
+                             equal weights on the default instance type at the baseline capacity
+                             n = 12, C = 144 (12 nodes/user), Cray-XC30-Intel-Xeon-E5-2697-v2#1, sweep baseline [all:equal_weights]
+                             coverage: OPT 0.17, NE 0.50  (relies on extrapolation)
+                             betas   0.347884;0.352069;0.373773;0.476003;0.506343;0.597198;0.767079;0.772065;0.772526;0.821420;0.905606;0.921167
+                             weights 0.0833333333;0.0833333333;0.0833333333;0.0833333333;0.0833333333;0.0833333333;0.0833333333;0.0833333333;0.0833333333;0.0833333333;0.0833333333;0.0833333333
+  largest_default_vm         L = 0.170899 =  17.09%  (68.4% of the benchmark)  over 71798 instance(s)
+                             largest loss found on the default instance type, any n, C, and weights
+                             n = 12, C = 144 (12 nodes/user), Cray-XC30-Intel-Xeon-E5-2697-v2#1, sweep capacity [max_loss_all]
+                             coverage: OPT 0.08, NE 0.25  (relies on extrapolation)
+                             betas   0.347884;0.352069;0.373773;0.476003;0.506343;0.597198;0.767079;0.772065;0.772526;0.821420;0.905606;0.921167
+                             weights 0.000360047604;4.83450683e-06;7.41699659e-10;0.00248268897;0.000498857971;0.00299339243;0.00956810538;0.141120068;0.141222788;0.146928805;0.412282119;0.142538293
+  largest_overall            L = 0.219957 =  22.00%  (88.0% of the benchmark)  over 89945 instance(s)
+                             largest loss found over every tested instance, all 64 hardware configurations
+                             n = 11, C = 352 (32 nodes/user), Discovery-Intel-Xeon-E7-8837-2.67-GHz-DDR3-1#1, sweep vm_type:refined [Discovery-Intel-Xeon-E7-8837-2.67-GHz-DDR3-1#1]
+                             coverage: OPT 0.00, NE 0.00  (relies on extrapolation)
+                             betas   0.956732;0.858885;0.774853;0.961651;0.170478;0.981924;0.998589;0.933079;0.855691;0.848249;0.978054
+                             weights 0.122298173;0.0192781208;0.0050504459;0.122888414;4.91374749e-05;0.121838166;0.257210655;0.122176082;0.000178765573;0.107453734;0.121578307
+  largest_no_extrapolation   L = 0.104807 =  10.48%  (41.9% of the benchmark)  over 11312 instance(s)
+                             largest loss found with every share of both allocations inside its own observed node-count range
+                             n = 2, C = 543.058 (271.529 nodes/user), Cray-XC30-Intel-Xeon-E5-2697-v2#1, sweep extrapolation_search:refined [n=2]
+                             coverage: OPT 1.00, NE 1.00  (no extrapolation)
+                             betas   0.772526;0.905606
+                             weights 0.450459755;0.549540245
+
+  Every number above is the largest loss among the TESTED instances -- a search
+  over a finite set of weight vectors, workload subsets, capacities and instance
+  types, not a proof of a worst case. The 25% is the proved bound, and every one
+  of the 90761 instances was checked against it.
+
+  wrote results/spec_exp_baseline.csv (7 rows, 7 KB)
+  wrote results/spec_exp_symmetric.csv (48 rows, 25 KB)
+  wrote results/spec_exp_sweep_n2.csv.gz (13134 rows, 1173 KB, gzipped)
+  wrote results/spec_exp_sweep_n3.csv.gz (23100 rows, 2140 KB, gzipped)
+  wrote results/spec_exp_sweep_n3_fine.csv.gz (2162 rows, 206 KB, gzipped)
+  wrote results/spec_exp_sweep_dirichlet.csv.gz (2000 rows, 328 KB, gzipped)
+  wrote results/spec_exp_sweep_vm_type.csv.gz (19200 rows, 3061 KB, gzipped)
+  wrote results/spec_exp_sweep_n_users.csv.gz (9650 rows, 1250 KB, gzipped)
+  wrote results/spec_exp_sweep_capacity.csv (90 rows, 79 KB)
+  wrote results/spec_exp_sweep_extrapolation_search.csv.gz (21281 rows, 2592 KB, gzipped)
+  wrote results/spec_exp_refine.csv (89 rows, 84 KB)
+  wrote results/spec_exp_allocations.csv (41 rows, 11 KB)
+  wrote results/spec_exp_summary.csv (16 rows, 8 KB)
+  wrote results/spec_exp_headline.csv (4 rows, 3 KB)
+
+total wall clock: 1483.1s

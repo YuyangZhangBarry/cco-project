@@ -418,7 +418,83 @@ a closed form, corroborated against solved instances at `0.998` to `5e-04`.
 
 ---
 
-## 10. What to run
+## 10. Which of these conclusions are about proportional bidding, and which are about Scout
+
+Everything above section 9 is a statement about one dataset. Sections 5–8 do not say which
+of their findings would survive on other measured data, because nothing in Phases 1–6 could
+tell. Phase 7 ran the same pipeline on two further measured datasets to find out —
+[C3O](phase7_other_datasets.md) (Spark on EC2, five runs per configuration, 2–12 instances)
+and [SPEC MPI2007](phase7_other_datasets.md) (13 MPI applications strong-scaled over 8–800
+ranks, exponents reaching `β = 0.999`). The full findings are in
+[`docs/phase7_other_datasets.md`](phase7_other_datasets.md) and
+[`results/table_datasets.md`](../results/table_datasets.md); this section says only what it
+changes about the claims made above.
+
+**The headline triple stays a Scout result.** `0.37 % / 17.85 % / 6.88 %` is what this
+project set out to measure, on the dataset the proposal names. Phase 7's numbers are
+reported as their own datasets' and are never merged into it.
+
+### What travels
+
+| claim above | Phase 7 verdict |
+|---|---|
+| §5: the loss is demand withholding, and `p* < λ*` | holds on all three datasets |
+| §5/§8: the loss-maximizing weights are one big user against `n−1` equals | **80 of 80** corroborated cells across three datasets (59 Scout, 5 C3O, 16 SPEC); full-dimensional Nelder-Mead never improves on it |
+| §8: the ceiling rises with `n` toward 25 % | monotone in `n` on both new datasets |
+| §6: `β` sets the magnitude | **confirmed quantitatively** — see below |
+| §7: `0 ≤ L ≤ 0.25` on every instance | 160 687 further instances, zero violations |
+
+### What is Scout's alone
+
+**The magnitude.** The largest loss found tracks the steepest fit in the data: `17.85 %`
+(Scout, cap `0.9398` on the configuration that produces it), `19.63 %` (C3O, `0.9894`),
+**`22.01 %`** (SPEC MPI2007, `0.9986`) — 88.0 % of the bound. The per-dataset ceiling at a
+*common* exponent equal to each dataset's steepest fit is `22.62 % / 23.42 % / 23.86 %`,
+all at `n = 12` — a function of that one number, on two domains.
+
+Section 8's decomposition, re-run per dataset
+([`results/table_datasets.md`](../results/table_datasets.md)), says exactly how much of the
+`+4.16` point rise from Scout to SPEC is `β`:
+
+| dataset | configuration | `n` | `β` cap | found | gap | `n` def. | `β` def. | spread def. | search def. |
+|---|---|---|---|---|---|---|---|---|---|
+| `scout` | `m4.large` | 12 | 0.9398 | 17.85 % | 7.22 | 1.08 | **2.79** | 3.29 | 0.07 |
+| `c3o` | `r4.2xlarge` | 12 | 0.9894 | 19.63 % | 5.37 | 1.08 | **0.51** | 3.79 | 0.00 |
+| `spec_mpi2007` | `Discovery-…-E7-8837` | 11 | 0.9986 | 22.01 % | 3.00 | 1.18 | **0.07** | 1.74 | 0.02 |
+
+**The `β` deficit collapses: `2.79 → 0.51 → 0.07` points.** That is the §8 attribution
+confirmed by measurement instead of by synthetic construction — 2.72 of the 4.16 points.
+
+**The exponent spread stays the binding obstacle, everywhere.** It is the largest of the
+four deficits on all three datasets (`3.29 / 3.79 / 1.74`) and 71 % of C3O's entire
+remaining gap. Give a dataset `β = 0.9986` and 11 users and 1.74 points still go to the
+other ten users simply not being as steep as the steepest one. §8's largest term is the
+general one.
+
+**And the search deficits are ~0** — `0.07 / 0.00 / 0.02` points. The ambiguity §8 opened
+with, *does 71 % mean the workloads get most of the way or only that the search did?*, is
+answered the same way on three datasets: the workloads.
+
+**The narrow measurement window.** The `6.88 %` of §7 was held down partly by Scout having
+measured only 4–48 nodes. The extrapolation-free *ceilings* order exactly as the windows do:
+`4.97 %` over C3O's 2–12 instances, `8.06 %` over Scout's 4–48 nodes, `14.85 %` over SPEC's
+8–800 ranks. But the Phase 7 constrained *searches* fell 3.21 and 4.37 points short of their
+own ceilings where Scout's fell 0.31 short, so C3O's `1.77 %` and SPEC's `10.48 %` are lower
+bounds, not those datasets' answers.
+
+**Two properties of §9's caveat list turned out to be Scout's too.** The fits carrying no
+measurement-noise estimate is a property of Scout having one run per configuration; with
+replicates, the ratio of the bootstrap to the OLS standard error of `β` is `0.34` on C3O and
+`0.068` on SPEC — so the *power law*, not the measurement, is what limits `β`, and §9's fit-
+error caveat is about functional form rather than noise. And §7's zero verification failures
+is Scout's: C3O and SPEC drive 378 and 816 instances past double precision (an equilibrium
+bid underflows to exactly zero) because their exponent spreads carry the share ratio as
+`1/(1 − β)` across two orders of magnitude in `1 − β`. Those instances are marked with
+`loss = nan` and excluded from every maximum — unknown, not zero.
+
+---
+
+## 11. What to run
 
 ```sh
 ./.venv/bin/python -m src.inventory          # Phase 1: schema + workload selection
@@ -430,8 +506,19 @@ a closed form, corroborated against solved instances at `0.998` to `5e-04`.
 ./.venv/bin/python -m src.headroom --all     # Phase 6: the headroom search (~7 min)
 ./.venv/bin/python -m src.analysis --all     # Phase 6: the analysis
 ./.venv/bin/python -m src.figures            # every figure, from the CSVs alone
-./.venv/bin/python -m pytest tests           # 652 tests                  (~3 min)
+./.venv/bin/python -m pytest tests           # 697 tests                  (~3 min)
 ```
 
-`make all` runs the lot in that order. See [`../README.md`](../README.md) for the data fetch
-and the repository map.
+`make all` runs the lot in that order. Phase 7 is separate, because each of its datasets
+needs its own fetch:
+
+```sh
+make data-c3o && make data-spec              # the two fetches (the second is ~35 min)
+make phase7                                  # the Phase 7 fits
+./.venv/bin/python -m src.experiments --all --dataset c3o
+./.venv/bin/python -m src.headroom --search fitted_caps --search fitted_vectors \
+    --search window --dataset c3o
+```
+
+See [`../README.md`](../README.md) for the data fetch and the repository map, and
+[`phase7_other_datasets.md`](phase7_other_datasets.md) for the full Phase 7 command list.

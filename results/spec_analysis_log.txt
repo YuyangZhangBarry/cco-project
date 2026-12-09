@@ -1,0 +1,58 @@
+Phase 6, step 26 -- analysis: why the loss is where it is
+  dataset spec_mpi2007; seed 20261208; synthetic users at r = 12, C = n x 12
+
+  (a) mechanism: demand withholding, v_i'(x_i) = p / (1 - s_i)
+    largest_Discovery-Intel-Xeon-E7-8837-2.67-GHz-DDR3-1#1: searched weights at the fitted exponents, L = 0.220116 (n_eff 7/11)
+    largest_SGI-Altix-ICE-8400EX-Intel-Xeon-X5680-3.33-G#1: searched weights at the fitted exponents, L = 0.210840 (n_eff 10/12)
+    baseline           n=12  L=0.009087  p/lambda=0.8299  threshold=0.1701  gainers 10/12 moved  two largest shares 34.1%/22.5% -> 20.3%/18.5%
+    largest_Discovery-Intel-Xeon-E7-8837-2.67-GHz-DDR3-1#1 n=11  L=0.220116  p/lambda=0.4241  threshold=0.5759  gainers 6/7 moved  two largest shares 100.0%/0.0% -> 57.6%/2.6%
+    largest_SGI-Altix-ICE-8400EX-Intel-Xeon-X5680-3.33-G#1 n=12  L=0.210840  p/lambda=0.4095  threshold=0.5905  gainers 9/10 moved  two largest shares 100.0%/0.0% -> 59.1%/3.7%
+    window_n2          n=2   L=0.131756  p/lambda=0.2921  threshold=0.7079  gainers 1/2 moved  two largest shares 99.0%/1.0% -> 70.8%/29.2%
+    symmetric          n=5   L=0.000000  p/lambda=0.8000  threshold=0.2000  gainers 0/0 moved  two largest shares 20.0%/20.0% -> 20.0%/20.0%
+    regularity over 400 random instances (12 fully verified, 0 verification failures):
+      the FOC markup identity              worst relative residual 1.91e-14
+      the marginal-value spread formula    worst relative residual 1.80e-14
+      p < lambda                           holds on 400/400
+      single crossing at 1 - p/lambda      holds on 400/400
+      x_OPT majorizes x_NE                 holds on 400/400
+      share variance falls                 holds on 400/400
+      x_NE between x_OPT and C/n  [FALSE]  holds on 114/400
+      x_NE/x_OPT monotone in x_OPT [FALSE] holds on 97/400
+    -> 146.4s
+
+  (b) why beta sets the magnitude: the n = 2 closed forms
+    closed form vs solvers on 10 exponents: worst |L| difference 2.61e-14, worst share-ratio difference 1.33e-15, verification failures 0
+    L_max(beta): 0.17% at beta = 0.02, 17.15% at beta = 0.9999; beta -> 1 limit 17.1573% (= 3 - 2 sqrt 2)
+      at beta = 0.100: exponent gap 1/[(1-b)(2-b)] = 0.58, L_max = 0.87%
+      at beta = 0.860: exponent gap 1/[(1-b)(2-b)] = 6.27, L_max = 13.29%
+    fitted exponents: 673 admissible, beta from 0.0032 to 0.9986; the n = 2 ceiling at the largest is 17.12%
+    measured n = 2 pairs: 66 pairs, 0 outside the closed-form bracket; measured/upper median 0.8089, max 0.9995
+      steepest pair beta = (0.9056, 0.9212): measured 14.757% inside [14.514%, 14.940%]
+    -> 1.7s
+
+  (c) the gap to 25%, decomposed into an n deficit, a beta deficit, a beta-spread deficit and what the search missed
+    vm_type       n     cap    found    n def    b def   spread   search     resid
+    Discovery-Intel-Xeon-E7-8837-2.67-GHz-DDR3-1#1 11  0.9986   0.2201   0.0118   0.0007   0.0174   0.0002   0.0e+00
+    GW2000h-GW170hq-Intel-Xeon-X5570-2.93-Ghz#1 10  0.9902   0.2195   0.0130   0.0046   0.0128   0.0078   0.0e+00
+    Discovery-Intel-Xeon-E7-4870-2.40-GHz-DDR3-1#1 11  0.9924   0.2185   0.0118   0.0036   0.0162   0.0254   0.0e+00
+    QDR-Benchmark-Cluster-QLogic-TrueScale-Infin#1 11  0.9894   0.2144   0.0118   0.0050   0.0188   0.0094   0.0e+00
+    SGI-Altix-4700-Bandwidth-System-Itanium-2-Pr#1 10  0.9929   0.2125   0.0130   0.0033   0.0212   0.0025   0.0e+00
+    SGI-Altix-ICE-8400EX-Intel-Xeon-X5680-3.33-G#1 12  0.9979   0.2108   0.0108   0.0010   0.0274   0.0042   0.0e+00
+    Atlantis-Intel-Xeon-X5482-3.20-GHz#1  8  0.9931   0.2079   0.0164   0.0032   0.0225   0.0092   0.0e+00
+    GW2000h-GW170hq-Intel-Xeon-X5570-2.93-GHz#1  6  0.9952   0.2063   0.0223   0.0021   0.0194   0.0000   0.0e+00
+    SGI-Rackable-C2112-4GP3-Intel-Xeon-E5-2699-v#1  7  0.9931   0.1713   0.0189   0.0031   0.0567  -0.0000   0.0e+00
+    worst case over the instance types: Discovery-Intel-Xeon-E7-8837-2.67-GHz-DDR3-1#1 at L = 22.01%, which is 88.0% of the benchmark. Of the remaining 3.00 points:
+        1.18 points  n bounded by the workloads available (n = 11)
+        0.07 points  beta bounded away from 1 by the data (cap 0.9986)
+        1.74 points  the fitted exponents are spread, not all at the cap
+        0.02 points  what the Phase 5 search missed
+    -> 0.0s
+
+  wrote results/spec_exp_analysis_compression.csv (42 rows, 11 KB)
+  wrote results/spec_exp_analysis_regularity.csv (400 rows, 86 KB)
+  wrote results/spec_exp_analysis.csv (67 rows, 11 KB)
+  wrote results/spec_exp_analysis_pairs.csv (66 rows, 10 KB)
+  wrote results/spec_exp_analysis_fitted_betas.csv (673 rows, 66 KB)
+  wrote results/spec_exp_analysis_gap.csv (9 rows, 2 KB)
+
+total wall clock: 155.0s

@@ -1,5 +1,5 @@
 Phase 6, step 26 -- analysis: why the loss is where it is
-  seed 20261208; synthetic users at r = 4, C = n x 4
+  dataset scout; seed 20261208; synthetic users at r = 4, C = n x 4
 
   (a) mechanism: demand withholding, v_i'(x_i) = p / (1 - s_i)
     largest_r4.large: searched weights at the fitted exponents, L = 0.158215 (n_eff 6/11)
@@ -18,7 +18,7 @@ Phase 6, step 26 -- analysis: why the loss is where it is
       share variance falls                 holds on 400/400
       x_NE between x_OPT and C/n  [FALSE]  holds on 114/400
       x_NE/x_OPT monotone in x_OPT [FALSE] holds on 97/400
-    -> 18.2s
+    -> 18.0s
 
   (b) why beta sets the magnitude: the n = 2 closed forms
     closed form vs solvers on 10 exponents: worst |L| difference 2.61e-14, worst share-ratio difference 1.33e-15, verification failures 0
@@ -55,4 +55,4 @@ Phase 6, step 26 -- analysis: why the loss is where it is
   wrote results/exp_analysis_fitted_betas.csv (95 rows, 6 KB)
   wrote results/exp_analysis_gap.csv (9 rows, 2 KB)
 
-total wall clock: 18.5s
+total wall clock: 18.8s

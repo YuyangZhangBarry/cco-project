@@ -1,0 +1,160 @@
+Phase 5 -- experiments on c3o/r4.2xlarge: 12 admissible workload profiles, baseline C = 24 (= n x median r_i, so the equal split is 2 nodes/user)
+  seed 20261206
+  capped from 76 admissible profiles to 12 by stratified_subset (see MAX_USERS): beta spans [0.0217, 0.9894], full set [0.0217, 0.9894]
+  observed node counts: [2, 4, 6, 8, 10, 12]
+
+  baseline                         6 instances      0.5s  max L = 0.072790  full-verified 6  failures 0
+  symmetric                       48 instances      1.0s  max L = 0.000000  full-verified 48  failures 0
+      step 20 sanity: max |L| over 48 symmetric instances = 6.661e-15 (expected 0)
+  simplex_n2                   13134 instances     26.1s  max L = 0.164804  full-verified 263  failures 0
+      refine simplex_n2: L 0.164804 -> 0.164807 (28 evals, n_eff 2/2)
+  simplex_n3                   23100 instances     62.3s  max L = 0.184558  full-verified 462  failures 0
+      refine simplex_n3: L 0.184558 -> 0.188892 (83 evals, n_eff 3/3)
+  simplex_n3_fine               2162 instances      5.9s  max L = 0.188863  full-verified 43  failures 0
+      fine heatmap triples: max-loss 'sgd/spark/data_size_MB=19558;features=10;iterations=25;observations=100000000;sgd/spark/data_size_MB=29593;features=15;iterations=1;observations=100000000;sgd/spark/data_size_MB=29593;features=15;iterations=50;observations=100000000', typical 'pagerank/spark/convergence_criterion=0.0001;data_size_MB=145;links=10000000;pages=3000000;pagerank/spark/convergence_criterion=0.001;data_size_MB=263;links=20000000;pages=1000000;sgd/spark/data_size_MB=29593;features=15;iterations=1;observations=100000000'
+  dirichlet                     2000 instances     16.1s  max L = 0.171967  full-verified 40  failures 192
+  *** 192 instance(s) FAILED verification in sweep 'dirichlet':
+      n=12 C=24 L=nan a=[0.110237849;1.52186279e-07;0.184474922;9.99999998e-10;0.284567168;2.83797517e-06;0.409977947;0.000163216919;0.00061631122;0.00995588023;3.7122723e-06;9.99999998e-10] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=12 C=24 L=nan a=[0.00321690624;7.32037621e-08;9.05576015e-08;6.84067293e-06;5.9369649e-05;9.99999998e-10;0.959019621;0.0376913428;9.99999998e-10;5.30378628e-06;2.18664124e-07;2.31429019e-07] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=12 C=24 L=nan a=[0.116824653;0.014264103;1.05081095e-05;0.00346515023;5.27300271e-05;2.63680491e-05;0.00139007583;0.00435630586;0.0147856795;0.656855849;0.187968524;5.35280321e-08] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=12 C=24 L=nan a=[0.0101363773;0.0167795293;0.000148148088;0.0124697614;6.21493668e-05;0.023800241;9.99999998e-10;0.0693084971;0.670206126;0.0187711187;0.17831805;9.99999998e-10] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=12 C=24 L=nan a=[0.00679426598;0.112358715;0.00276282278;0.00896412749;0.131196196;9.99999998e-10;0.000145725483;0.000420205792;0.199595646;9.99999998e-10;0.537759175;3.1177993e-06] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=12 C=24 L=nan a=[0.184867784;0.000294968129;0.000251632529;0.00975646471;9.99999999e-10;5.60592355e-09;0.561611874;0.233991033;0.0060022076;5.63896981e-09;0.00322402258;9.99999999e-10] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=12 C=24 L=nan a=[0.879587249;0.0364299102;0.00141167399;0.0023449996;0.0760944824;8.17733069e-08;0.0030936231;1.12522245e-05;1.96421408e-05;0.000538487983;0.000468596842;9.99999999e-10] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=12 C=24 L=nan a=[0.000639223953;0.57476035;1.70864908e-06;1.77798459e-08;0.00102961004;0.00123590087;9.79182671e-07;0.00576158544;0.195770742;0.220551143;0.000248721308;1.74166386e-08] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=12 C=24 L=nan a=[0.201985468;0.00164941964;2.75363299e-05;0.000209279272;5.06119127e-05;7.93252613e-06;0.071296323;3.54356157e-08;9.99999999e-10;0.10163096;0.623142429;3.48879121e-09] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=12 C=24 L=nan a=[7.45617275e-05;0.0488762072;0.345486408;0.000546125684;1.15057252e-05;0.000115580298;0.209299639;0.313556118;1.55704475e-07;0.0819776651;5.60327309e-05;9.99999999e-10] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      ... and 182 more (all rows are in the CSV)
+      refine dirichlet[all]: L 0.171967 -> 0.192272 (2421 evals, n_eff 4/12, hit weight cap)
+      m4.2xlarge: capping 33 admissible profiles to 12
+      r4.2xlarge: capping 76 admissible profiles to 12
+      skipping r4.xlarge: only 1 admissible profile(s)
+  vm_type                        900 instances      6.4s  max L = 0.167934  full-verified 18  failures 27
+  *** 27 instance(s) FAILED verification in sweep 'vm_type':
+      n=12 C=24 L=nan a=[0.0175426317;2.19726492e-05;0.0307167837;0.0532463337;6.73454865e-05;0.0148126585;0.115035185;7.06915411e-06;0.486010428;0.282484507;1.00375696e-05;4.50477423e-05] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=12 C=24 L=0.0406873 a=[0.00761140026;0.0259965073;0.114120884;0.000248468753;8.23458805e-05;0.0178784572;0.101497666;0.00388005816;7.97159614e-05;0.00391546541;0.724632692;5.63388689e-05] failed: opt_positive|kkt_stationarity
+      n=12 C=24 L=0.0454513 a=[9.99999999e-10;3.5926721e-06;0.260889122;0.00420566162;0.00855828681;0.000542630765;0.0748467443;4.87743316e-05;0.0151842156;0.631651643;0.00404892502;2.04028218e-05] failed: opt_positive|kkt_stationarity
+      n=12 C=24 L=nan a=[0.115933926;0.0477258666;0.0557476101;1.15035594e-05;0.169676393;0.070471927;0.0636983499;0.00292312775;0.139054087;0.011830617;0.322911432;1.51600113e-05] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=12 C=24 L=nan a=[0.0187648197;0.069246188;0.117808789;0.152205273;0.00322406998;0.0305171709;0.0793591327;0.051316477;0.0116089577;0.000785475674;0.465162579;1.06832603e-06] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=12 C=24 L=nan a=[0.0653740324;0.0521894301;0.115390065;6.92845252e-05;0.00743145707;0.000561711529;0.0200652954;0.0707092807;0.574008808;0.0813177024;0.0128721083;1.08252846e-05] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=12 C=24 L=nan a=[0.000155098679;8.05794136e-05;0.308579143;0.0211682463;5.43280113e-06;0.0126905368;0.0377007418;0.075417643;0.36309921;0.166592277;0.0145108431;2.4858914e-07] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=12 C=24 L=0.0700312 a=[0.0392174674;0.0352785895;0.254557557;0.00864267802;0.0222027622;0.0755065149;0.0300315888;0.0105538714;0.000325011417;0.0449832823;0.478682376;1.8300489e-05] failed: opt_positive|kkt_stationarity|ne_foc
+      n=12 C=24 L=0.0773419 a=[0.119781077;0.0901607584;0.350287207;0.210799204;2.58276883e-06;0.0178974666;0.000643045119;0.00255216335;0.146080332;0.000451085716;0.061315002;3.00757763e-05] failed: opt_positive|kkt_stationarity
+      n=12 C=24 L=0.0326472 a=[0.00276189508;0.0397719378;1.92174203e-05;0.0375164302;0.00132125745;0.0296327115;0.0452759739;0.000464333691;0.841785633;0.000124486943;0.00131105493;1.50683181e-05] failed: opt_positive|kkt_stationarity
+      ... and 17 more (all rows are in the CSV)
+      refine vm_type[c4.2xlarge]: L 0.086578 -> 0.092162 (1302 evals, n_eff 5/8, hit weight cap)
+      refine vm_type[m4.2xlarge]: L 0.097742 -> 0.110232 (2673 evals, n_eff 4/12, hit weight cap)
+      refine vm_type[r4.2xlarge]: L 0.167934 -> 0.188877 (3000 evals, n_eff 8/12)
+  n_users                       9650 instances     45.4s  max L = 0.183600  full-verified 193  failures 334
+  *** 334 instance(s) FAILED verification in sweep 'n_users':
+      n=2 C=4 L=0.000122655 a=[0.999920196;7.98038908e-05] failed: opt_positive|kkt_stationarity
+      n=2 C=4 L=0.000166756 a=[0.999891128;0.00010887217] failed: opt_positive|kkt_stationarity
+      n=2 C=4 L=0.000159882 a=[0.999895665;0.000104334904] failed: opt_positive|kkt_stationarity
+      n=2 C=4 L=5.85302e-05 a=[0.999962227;3.7773368e-05] failed: opt_positive|kkt_stationarity
+      n=2 C=4 L=9.66792e-06 a=[0.999995197;4.80324819e-06] failed: opt_positive|kkt_stationarity
+      n=2 C=4 L=3.21411e-07 a=[0.999999844;1.5554921e-07] failed: opt_positive|kkt_stationarity
+      n=3 C=6 L=nan a=[0.914852803;0.0851420549;5.14238639e-06] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      n=3 C=6 L=0.0231813 a=[0.562246487;0.437703354;5.01586725e-05] failed: kkt_stationarity
+      n=3 C=6 L=0.00071457 a=[9.54536127e-05;0.99984324;6.13063107e-05] failed: opt_positive|kkt_stationarity
+      n=3 C=6 L=nan a=[0.233688146;0.766309398;2.4561522e-06] failed: unrepresentable: ValueError: every equilibrium bid must be positive, got min b_i = 0.0
+      ... and 324 more (all rows are in the CSV)
+      refine n_users[2]: L 0.153601 -> 0.153609 (28 evals, n_eff 2/2)
+      refine n_users[3]: L 0.153190 -> 0.158354 (196 evals, n_eff 2/3)
+      refine n_users[4]: L 0.161634 -> 0.164536 (530 evals, n_eff 3/4)
+      refine n_users[5]: L 0.164537 -> 0.164807 (400 evals, n_eff 2/5)
+      refine n_users[6]: L 0.166171 -> 0.181901 (525 evals, n_eff 3/6, hit weight cap)
+      refine n_users[7]: L 0.157868 -> 0.160256 (985 evals, n_eff 3/7, hit weight cap)
+      refine n_users[8]: L 0.171482 -> 0.181901 (1115 evals, n_eff 3/8, hit weight cap)
+      refine n_users[9]: L 0.171782 -> 0.196256 (1055 evals, n_eff 4/9, hit weight cap)
+      refine n_users[10]: L 0.183600 -> 0.192272 (3000 evals, n_eff 7/10, hit weight cap)
+      refine n_users[11]: L 0.170962 -> 0.196256 (1545 evals, n_eff 4/11, hit weight cap)
+      refine n_users[12]: L 0.142099 -> 0.192272 (1542 evals, n_eff 4/12, hit weight cap)
+  capacity                        88 instances      5.2s  max L = 0.192272  full-verified 88  failures 0
+      L vs C at equal_weights: [0.025974, 0.072790] over C in [24, 144]  (spread 4.68e-02)
+      L vs C at max_loss_all: [0.187532, 0.192272] over C in [24, 144]  (spread 4.74e-03)
+      extrapolation-free rows among the weight sweeps: 0
+      4 (subset, C) pair(s) admit no interior allocation at all (C outside [sum_i min X_i, sum_i max X_i])
+  extrapolation_search         18810 instances     91.0s  max L = 0.183104  full-verified 376  failures 0
+      search: 8100 / 18810 instances kept every share inside the observed ranges, max L = 0.017035
+      refine extrapolation_search[2]: L 0.017035 -> 0.017676 (78 evals, n_eff 2/2, inside observed ranges)
+      refine extrapolation_search[3]: L 0.008988 -> 0.012184 (291 evals, n_eff 3/3, inside observed ranges)
+      refine extrapolation_search[4]: L 0.005323 -> 0.006862 (463 evals, n_eff 4/4, inside observed ranges)
+      refine extrapolation_search[5]: L 0.003521 -> 0.004324 (977 evals, n_eff 5/5, inside observed ranges)
+      refine extrapolation_search[6]: L 0.001611 -> 0.002410 (1223 evals, n_eff 6/6, inside observed ranges)
+      refine extrapolation_search[7]: L 0.001691 -> 0.004063 (922 evals, n_eff 7/7, inside observed ranges)
+      refine extrapolation_search[8]: L 0.000917 -> 0.001451 (1969 evals, n_eff 8/8, inside observed ranges)
+      refine extrapolation_search[9]: L 0.001242 -> 0.002391 (1656 evals, n_eff 9/9, inside observed ranges)
+      refine extrapolation_search[10]: L 0.000565 -> 0.001212 (2634 evals, n_eff 10/10, inside observed ranges)
+      refine extrapolation_search[11]: L 0.000769 -> 0.001346 (3000 evals, n_eff 11/11, inside observed ranges)
+      refine extrapolation_search[12]: L 0.000287 -> 0.000615 (3000 evals, n_eff 12/12, inside observed ranges)
+
+== Summary: largest loss found per sweep, against the 25% benchmark ==
+                       sweep  instances    max_loss  max_loss_pct  median_loss  max_loss_over_benchmark  verification_failures  argmax_n  argmax_coverage_both
+                    baseline          6     0.07279         7.279    0.0596572                  0.29116                      0        12                     0
+                   symmetric         48 6.66134e-15   6.66134e-13            0              2.66454e-14                      0         5                     0
+                  simplex_n2      13134    0.164804       16.4804    0.0217969                 0.659215                      0         2                   0.5
+                  simplex_n3      23100    0.184558       18.4558    0.0404047                 0.738234                      0         3              0.333333
+             simplex_n3_fine       2162    0.188863       18.8863    0.0640118                 0.755451                      0         3              0.333333
+                   dirichlet       2000    0.171967       17.1967    0.0690751                 0.687868                    192        12                     0
+                     vm_type        900    0.167934       16.7934    0.0370874                 0.671736                     27        12                     0
+                     n_users       9650      0.1836         18.36    0.0419654                 0.734399                    334        10                     0
+                    capacity         88    0.192272       19.2272     0.130161                 0.769088                      0        12                     0
+        extrapolation_search      18810    0.183104       18.3104    0.0182461                 0.732414                      0        11                     0
+           dirichlet:refined          1    0.192272       19.2272     0.192272                 0.769088                      0        12                     0
+extrapolation_search:refined         11   0.0176764       1.76764   0.00240961                0.0707054                      0         2                     1
+             n_users:refined         11    0.196256       19.6256     0.181901                 0.785023                      0         9                     0
+          simplex_n2:refined          1    0.164807       16.4807     0.164807                 0.659228                      0         2                   0.5
+          simplex_n3:refined          1    0.188892       18.8892     0.188892                 0.755568                      0         3              0.333333
+             vm_type:refined          3    0.188877       18.8877     0.110232                 0.755508                      0        12                     0
+
+  instances evaluated           69926
+  verification failures         553
+  all losses within [0, 0.25]  True
+
+== Headline: efficiency loss against the 25% Johari-Tsitsiklis benchmark ==
+  baseline_equal_weights     L = 0.025974 =   2.60%  (10.4% of the benchmark)  over 1 instance(s)
+                             equal weights on the default instance type at the baseline capacity
+                             n = 12, C = 24 (2 nodes/user), r4.2xlarge, sweep baseline [all:equal_weights]
+                             coverage: OPT 0.00, NE 0.33  (relies on extrapolation)
+                             betas   0.021721;0.052374;0.065826;0.107425;0.118038;0.124378;0.137953;0.480115;0.857379;0.907075;0.958841;0.989359
+                             weights 0.0833333333;0.0833333333;0.0833333333;0.0833333333;0.0833333333;0.0833333333;0.0833333333;0.0833333333;0.0833333333;0.0833333333;0.0833333333;0.0833333333
+  largest_default_vm         L = 0.196256 =  19.63%  (78.5% of the benchmark)  over 68946 instance(s)
+                             largest loss found on the default instance type, any n, C, and weights
+                             n = 9, C = 18 (2 nodes/user), r4.2xlarge, sweep n_users:refined [n=9]
+                             coverage: OPT 0.00, NE 0.33  (relies on extrapolation)
+                             betas   0.065826;0.107425;0.118038;0.137953;0.480115;0.857379;0.907075;0.958841;0.989359
+                             weights 7.14200248e-12;9.91877295e-23;9.91877295e-23;9.91877295e-23;9.91877295e-23;0.194213249;0.193757959;0.188766174;0.423262618
+  largest_overall            L = 0.196256 =  19.63%  (78.5% of the benchmark)  over 69548 instance(s)
+                             largest loss found over every tested instance, all 3 hardware configurations
+                             n = 9, C = 18 (2 nodes/user), r4.2xlarge, sweep n_users:refined [n=9]
+                             coverage: OPT 0.00, NE 0.33  (relies on extrapolation)
+                             betas   0.065826;0.107425;0.118038;0.137953;0.480115;0.857379;0.907075;0.958841;0.989359
+                             weights 7.14200248e-12;9.91877295e-23;9.91877295e-23;9.91877295e-23;9.91877295e-23;0.194213249;0.193757959;0.188766174;0.423262618
+  largest_no_extrapolation   L = 0.017676 =   1.77%  ( 7.1% of the benchmark)  over 8137 instance(s)
+                             largest loss found with every share of both allocations inside its own observed node-count range
+                             n = 2, C = 9.79796 (4.89898 nodes/user), r4.2xlarge, sweep extrapolation_search:refined [n=2]
+                             coverage: OPT 1.00, NE 1.00  (no extrapolation)
+                             betas   0.857379;0.958841
+                             weights 0.51395643;0.48604357
+
+  Every number above is the largest loss among the TESTED instances -- a search
+  over a finite set of weight vectors, workload subsets, capacities and instance
+  types, not a proof of a worst case. The 25% is the proved bound, and every one
+  of the 69926 instances was checked against it.
+
+  wrote results/c3o_exp_baseline.csv (6 rows, 10 KB)
+  wrote results/c3o_exp_symmetric.csv (48 rows, 42 KB)
+  wrote results/c3o_exp_sweep_n2.csv.gz (13134 rows, 1177 KB, gzipped)
+  wrote results/c3o_exp_sweep_n3.csv.gz (23100 rows, 2209 KB, gzipped)
+  wrote results/c3o_exp_sweep_n3_fine.csv.gz (2162 rows, 208 KB, gzipped)
+  wrote results/c3o_exp_sweep_dirichlet.csv.gz (2000 rows, 347 KB, gzipped)
+  wrote results/c3o_exp_sweep_vm_type.csv.gz (900 rows, 154 KB, gzipped)
+  wrote results/c3o_exp_sweep_n_users.csv.gz (9650 rows, 1325 KB, gzipped)
+  wrote results/c3o_exp_sweep_capacity.csv (88 rows, 140 KB)
+  wrote results/c3o_exp_sweep_extrapolation_search.csv.gz (18810 rows, 2430 KB, gzipped)
+  wrote results/c3o_exp_refine.csv (28 rows, 34 KB)
+  wrote results/c3o_exp_allocations.csv (43 rows, 13 KB)
+  wrote results/c3o_exp_summary.csv (16 rows, 15 KB)
+  wrote results/c3o_exp_headline.csv (4 rows, 5 KB)
+
+total wall clock: 481.4s

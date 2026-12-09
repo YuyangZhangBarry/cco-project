@@ -29,11 +29,18 @@ import pytest
 from src.central import solve_central
 from src.experiments import (
     BENCHMARK,
+    DATASETS,
+    DEFAULT_DATASET,
     GRID_N2,
     GRID_N3_COARSE,
+    MAX_USERS,
+    ROW_IDENTITY_FIELDS,
+    ROW_MEASURED_FIELDS,
     SWEEP_NAMES,
     WEAK_BETA_LABEL,
     Z_MAX,
+    _unrepresentable_row,
+    stratified_subset,
     Instance,
     SweepResult,
     _weights_from_z,
@@ -584,3 +591,119 @@ def test_sweep_seeds_survive_a_change_of_process() -> None:
             [sys.executable, "-c", code], cwd=str(ROOT), env=env,
             capture_output=True, text=True, check=True).stdout.strip())
     assert len(set(outs)) == 1, outs
+
+
+# -- Phase 7: the dataset registry and the arithmetic wall ---------------------
+
+
+def test_dataset_registry_entries_are_well_formed() -> None:
+    assert set(DATASETS) == {"scout", "c3o", "spec_mpi2007"}
+    assert DEFAULT_DATASET == "scout"
+    for name, (loader, default_hw, prefix) in DATASETS.items():
+        assert callable(loader)
+        # Scout's prefix is empty so the committed Phase 5 artifacts keep their names;
+        # every other dataset must have one, or a Phase 7 run would overwrite them.
+        assert (prefix == "") == (name == "scout")
+        assert prefix == "" or prefix.endswith("_")
+    with pytest.raises(ValueError, match="unknown dataset"):
+        admissible(dataset="nope")
+
+
+def test_scout_remains_the_default_and_is_never_capped(fits) -> None:
+    """Phase 7 must not move a single Scout number."""
+    assert [f.label for f in admissible()] == [f.label for f in fits]
+    assert [f.label for f in admissible(DEFAULT_VM_TYPE, "scout")] == [
+        f.label for f in fits]
+    assert len(fits) <= MAX_USERS
+    assert stratified_subset(fits) == list(fits)
+
+
+def test_stratified_subset_keeps_the_extremes_and_is_deterministic(fits) -> None:
+    many = list(fits) * 9  # 99 profiles, the same beta spread repeated
+    sub = stratified_subset(many, 12)
+    assert len(sub) == 12
+    assert sub == stratified_subset(many, 12)  # deterministic: no rng, no set order
+    betas = [f.beta for f in sub]
+    assert min(betas) == pytest.approx(min(f.beta for f in many))
+    assert max(betas) == pytest.approx(max(f.beta for f in many))
+    assert betas == sorted(betas)
+    with pytest.raises(ValueError, match="need k >= 2"):
+        stratified_subset(many, 1)
+
+
+def test_row_schema_is_shared_by_the_solved_and_unsolvable_paths(fits) -> None:
+    inst = Instance(tuple(fits[:3]), np.full(3, 1 / 3), default_capacity(fits[:3]))
+    solved = evaluate(inst, full_verify=True)
+    marked = _unrepresentable_row(inst, True, ValueError("underflow"))
+    assert set(solved) == set(marked)
+    assert set(ROW_IDENTITY_FIELDS) | set(ROW_MEASURED_FIELDS) <= set(solved)
+    for key in ROW_IDENTITY_FIELDS:
+        assert marked[key] == solved[key]
+    for key in ROW_MEASURED_FIELDS:
+        assert np.isnan(marked[key])
+
+
+def test_a_solver_failure_is_recorded_on_the_row_not_raised(fits, monkeypatch) -> None:
+    """Phase 6's convention: an instance double precision cannot represent is marked.
+
+    C3O reaches this wall for real -- its admissible exponents span 0.022 to 0.989, and at
+    a skewed weight vector an equilibrium bid underflows to exactly zero. Before this, one
+    such instance aborted the whole sweep.
+    """
+    import src.experiments as mod
+
+    def boom(*_a, **_k):
+        raise ValueError("every equilibrium bid must be positive, got min b_i = 0.0")
+
+    monkeypatch.setattr(mod, "solve_nash", boom)
+    inst = Instance(tuple(fits[:2]), np.array([0.5, 0.5]), default_capacity(fits[:2]))
+    row = evaluate(inst)
+    assert np.isnan(row["loss"])          # unknown, NOT zero
+    assert row["verified"] is False
+    assert "unrepresentable" in row["verify_failures"]
+    assert "min b_i" in row["verify_failures"]
+
+
+def test_unrepresentable_rows_are_excluded_from_maxima_but_still_counted(
+    fits, rng
+) -> None:
+    inst = Instance(tuple(fits[:2]), np.array([0.6, 0.4]), default_capacity(fits[:2]))
+    good = evaluate(inst, full_verify=True)
+    frame = pd.DataFrame([good, _unrepresentable_row(inst, False, ValueError("x"))])
+    frame["sweep"] = "probe"
+    res = SweepResult("probe", frame, 0.0, 1)
+
+    summary = summarize([res])
+    assert int(summary["instances"].iloc[0]) == 2          # the row is not dropped
+    assert int(summary["unrepresentable"].iloc[0]) == 1    # and it is named
+    assert int(summary["verification_failures"].iloc[0]) == 1
+    assert summary["max_loss"].iloc[0] == pytest.approx(good["loss"])
+    assert summary["median_loss"].iloc[0] == pytest.approx(good["loss"])
+    assert bool(summary["all_within_benchmark"].iloc[0])
+
+    head = headline([frame], good["vm_types"], inst.capacity, 2)
+    assert int(head["unrepresentable_excluded"].iloc[0]) == 1
+    overall = head[head["headline"] == "largest_overall"].iloc[0]
+    assert overall["loss"] == pytest.approx(good["loss"])
+
+
+@pytest.mark.slow
+def test_quick_run_on_c3o_stays_inside_the_bound() -> None:
+    """Phase 7a end to end. The bound is not Scout-specific, so this is a real test of it.
+
+    Skipped rather than failed when the dataset has not been fetched: `make data-c3o` is a
+    separate step from `make data`.
+    """
+    from src.c3o_data import DATA_DIR, JOBS
+
+    if not all((DATA_DIR / f"{j}.tsv").exists() for j in JOBS):
+        pytest.skip("C3O data not fetched; run `make data-c3o`")
+    out = run_all(("baseline", "symmetric", "simplex_n2"), dataset="c3o", seed=SEED,
+                  quick=True, write=False, log=lambda _m=None: None)
+    summary = out["exp_summary"]
+    assert summary["all_within_benchmark"].all()
+    scored = out["exp_baseline"]["loss"].dropna()
+    assert ((scored >= -LOSS_SLACK) & (scored <= BENCHMARK + LOSS_SLACK)).all()
+    # The symmetric anchor must hold on a different dataset too: identical users and
+    # equal weights give L = 0 whatever the measured exponent is.
+    assert out["exp_symmetric"]["loss"].abs().max() < LOSS_SLACK
