@@ -439,7 +439,7 @@ reported as their own datasets' and are never merged into it.
 | claim above | Phase 7 verdict |
 |---|---|
 | §5: the loss is demand withholding, and `p* < λ*` | holds on all three datasets |
-| §5/§8: the loss-maximizing weights are one big user against `n−1` equals | **80 of 80** corroborated cells across three datasets (59 Scout, 5 C3O, 16 SPEC); full-dimensional Nelder-Mead never improves on it |
+| §5/§8: the loss-maximizing weights are one big user against `n−1` equals | **81 of 81** corroborated *common-exponent* cells across three datasets (59 Scout, 5 C3O, 17 SPEC); full-dimensional Nelder-Mead never improves on it. **Not** once the measured window is imposed: `k = 2` wins 2 of Scout's and 5 of C3O's 28 `window` cells, all at high `n` |
 | §8: the ceiling rises with `n` toward 25 % | monotone in `n` on both new datasets |
 | §6: `β` sets the magnitude | **confirmed quantitatively** — see below |
 | §7: `0 ≤ L ≤ 0.25` on every instance | 160 687 further instances, zero violations |
