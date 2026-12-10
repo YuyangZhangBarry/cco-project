@@ -89,7 +89,7 @@ git sparse-checkout set '/README.md' '/LICENSE' '/dataset/*.md' \
 git checkout master
 ```
 
-### C3O — the replication dataset (Phase 7a)
+### C3O — the replication dataset 
 
 Spark runtimes on EC2 across six scale-outs, **five runs per configuration**.
 
@@ -109,7 +109,7 @@ It is the closest available analogue of Scout, and it has the one thing Scout do
 repeated runs, so `β` gets a measurement-noise estimate instead of only an OLS standard
 error (`src/replicates.py`). Its scale-out range is narrower, 2–12 against Scout's 4–48.
 
-### SPEC MPI2007 — the stress-test dataset (Phase 7b)
+### SPEC MPI2007 — the stress-test dataset 
 
 Published HPC results: 13 MPI applications strong-scaled across rank counts on a fixed
 cluster, two or three timed iterations each.
@@ -131,99 +131,3 @@ bounded away from 1 — and SPEC MPI2007 is measured data whose exponents reach 
 beyond. **SPEC fair use:** these are SPEC's published results, used only as inputs to a
 fitted exponent. Nothing here is a SPEC metric or comparable to one; the fits use
 per-benchmark run times, and every result id used is recorded in the manifest.
-
-## Reproduce everything
-
-From a clean checkout:
-
-```sh
-make venv       # the virtualenv and the dependencies
-make data       # fetch Scout (the sparse checkout above), ~15 MB
-make all        # every phase in order, then every figure          (~20 min)
-make test       # 697 tests                                        (~3 min)
-```
-
-`make all` runs, in dependency order:
-
-```sh
-./.venv/bin/python -m src.inventory          # Phase 1: schema + workload selection
-./.venv/bin/python -m src.scout_data         # Phase 2: power-law fits + diagnostics
-./.venv/bin/python -m src.central            # Phase 3: (P) by KKT, vs CVXPY
-./.venv/bin/python -m src.nash               # Phase 4: the equilibrium, three solvers
-./.venv/bin/python -m src.verify --selftest  # Phase 5: analytic anchors
-./.venv/bin/python -m src.experiments --all  # Phase 5: every sweep        (~8 min)
-./.venv/bin/python -m src.headroom --all     # Phase 6: the headroom search (~7 min)
-./.venv/bin/python -m src.analysis --all     # Phase 6: the analysis
-./.venv/bin/python -m src.figures            # every figure, from the CSVs alone
-```
-
-Each step writes into `results/` and is independent of the ones after it, so any single one
-can be re-run on its own. `make quick` runs the same shape at coarse resolution in a few
-minutes — useful for smoke-testing a change, never for reported results.
-
-Phase 7 is separate, because each of its datasets needs its own fetch:
-
-```sh
-make data-c3o && make data-spec   # the two fetches above
-make phase7                       # fit both; writes results/c3o_* and results/spec_*
-```
-
-## What each phase produced
-
-**Phase 1 — data.** `results/scout_runs.csv` (one row per run, 1242 rows),
-`results/scout_profiles.csv` (node-count coverage per instance type × workload profile)
-and `results/scout_inventory_report.txt`. A run is usable iff it completed and records
-input bytes: 789 of 1242. The workload-selection rule and the schema are in
-[`docs/phase1_data_inventory.md`](docs/phase1_data_inventory.md).
-
-**Phase 2 — valuations.** Fits `log T_i(x) = c_i + beta_i log x` per workload profile into
-`results/fit_diagnostics.csv` and `results/fit_observed_vs_fitted.csv`. 95 of 106 profiles
-have `beta_i` in `(0,1)` and are usable as users; on the default type `r4.large` it is 11
-of 12. [`docs/phase2_valuation_fitting.md`](docs/phase2_valuation_fitting.md).
-
-**Phase 3 — centralized optimum.** (P) solved by KKT (one monotone root-find for
-`lambda*`), cross-checked against CVXPY; residuals at machine precision.
-[`docs/phase3_central_optimum.md`](docs/phase3_central_optimum.md),
-`results/central_check.txt`.
-
-**Phase 4 — the bidding game.** The equilibrium as a nested root-find, with a uniqueness
-proof and two independent corroborating solvers; every start of every solver lands on the
-same profile. [`docs/phase4_nash_equilibrium.md`](docs/phase4_nash_equilibrium.md),
-`results/nash_check.txt`.
-
-**Phase 5 — experiments.** The sweeps above, every instance verified.
-[`docs/phase5_experiments.md`](docs/phase5_experiments.md),
-`results/table_summary.md`, `results/experiments_log.txt`, `results/exp_*.csv`,
-`results/fig_*.png`.
-
-**Phase 6 — headroom, analysis and the write-up.** What the valuation family admits with
-`β` free (the ceiling is the full 25 %, in a double limit nothing in the data reaches), why
-the loss is where it is (demand withholding, and the `1/[(1−β)(2−β)]` exponent gap), and the
-decomposition of the distance to the bound.
-[`docs/phase6_headroom_analysis.md`](docs/phase6_headroom_analysis.md),
-`results/table_headroom.md`, `results/headroom_log.txt`, `results/analysis_log.txt`,
-`results/exp_headroom.csv`, `results/exp_analysis*.csv`.
-
-## Layout
-
-| Path | Contents |
-|---|---|
-| `docs/explanation.md` | **The written explanation — start here** |
-| `plan.md` | Full project plan, Phases 0–6, with each phase's outcome recorded |
-| `Makefile` | `make all` reproduces every CSV and figure, in order |
-| `src/inventory.py` | Scout loader, schema inventory, workload selection rule |
-| `src/scout_data.py` | Power-law throughput fits and their diagnostics |
-| `src/valuations.py` | The valuation family `v_i(x) = a_i (x/r_i)^beta_i` |
-| `src/central.py` | The centralized benchmark (P): KKT solver + CVXPY cross-check |
-| `src/nash.py` | The proportional-bidding equilibrium: nested root-find + 2 checks |
-| `src/experiments.py` | Instances, the sweeps, the summary and headline tables |
-| `src/headroom.py` | What the valuation family admits with `beta` free (Phase 6) |
-| `src/analysis.py` | The mechanism, the `n = 2` closed forms, the gap decomposition |
-| `src/verify.py` | Every per-instance correctness check, in one place |
-| `src/figures.py` | Figures and tables, from `results/*.csv` alone |
-| `tests/` | 697 tests, one file per module |
-| `data/scout/` | Raw download (git-ignored, re-fetchable) |
-| `results/` | Generated CSVs, reports, figures |
-| `docs/` | The explanation, plus the per-phase findings behind it |
-
-Large sweep CSVs are written gzipped (`.csv.gz`); `pandas.read_csv` opens them directly.
