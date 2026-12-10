@@ -21,3 +21,6 @@ __pycache__/
 /claude.md
 /plan.md
 /CCO_project.pdf
+
+# Per-phase findings documents; kept locally, not redistributed
+/docs/phase*.md
